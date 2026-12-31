@@ -1,188 +1,266 @@
+/**
+ * SkyShield Ops - Redesigned ROE Scoring & Decision-Tree Evaluation Studio
+ * Features real drone imagery, SVG circular overall score ring, session selector,
+ * 4 telemetry KPI bars, and visual contact-by-contact ROE audit.
+ */
+
 import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Award, CheckCircle2, RotateCcw, Download, ArrowRight } from 'lucide-react';
+import {
+  Award,
+  RotateCcw,
+  Download,
+  ArrowRight,
+  Clock,
+  Target,
+  ShieldCheck,
+  AlertTriangle,
+} from 'lucide-react';
 import { dataLayer } from '../data/dataLayer';
 import { DecisionTreeVisualizer } from '../components/scoring/DecisionTreeVisualizer';
 import { exportSessionReportPDF } from '../components/instructor/ReportExporter';
 import { useSettings } from '../context/SettingsContext';
 
+function ScoreRing({ score = 0, grade = 'A' }) {
+  const size = 128;
+  const stroke = 9;
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (Math.max(0, Math.min(100, score)) / 100) * circ;
+  const color = score >= 80 ? '#C6F135' : score >= 60 ? '#F5A623' : '#E5484D';
+
+  return (
+    <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="rgba(11,12,14,0.65)"
+          stroke="rgba(255,255,255,0.1)"
+          strokeWidth={stroke}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          style={{ transition: 'stroke-dashoffset 0.7s ease-out' }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="font-heading text-3xl font-semibold text-white tabular-nums leading-none">
+          {score}%
+        </span>
+        <span className="text-[10px] font-mono mt-1 font-semibold" style={{ color }}>
+          GRADE {grade}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function ScoringPage({ onGoToAAR, onRetryScenario }) {
   const { activeTrainee } = useSettings();
+  const [sessions, setSessions] = useState([]);
   const [result, setResult] = useState(null);
 
   useEffect(() => {
-    async function loadLatestResult() {
-      let data = dataLayer.getLatestResult();
-      if (!data) {
-        const sessions = await dataLayer.getSessions();
-        if (sessions.length > 0) {
-          data = sessions[0];
-        }
-      }
-      setResult(data);
+    async function loadResults() {
+      const allSessions = await dataLayer.getSessions();
+      setSessions(allSessions);
+      const latest = dataLayer.getLatestResult() || allSessions[0] || null;
+      setResult(latest);
 
-      if (data && data.overallScore >= 80) {
+      if (latest && latest.overallScore >= 80) {
         try {
           confetti({
-            particleCount: 80,
+            particleCount: 70,
             spread: 60,
-            origin: { y: 0.6 },
-            colors: ['#FF1A1A', '#B30000', '#FFFFFF', '#F59E0B']
+            origin: { y: 0.58 },
+            colors: ['#C6F135', '#2ED47A', '#F5A623', '#FFFFFF'],
           });
         } catch {}
       }
     }
-    loadLatestResult();
+    loadResults();
   }, []);
 
   if (!result) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center font-mono space-y-4">
-        <h2 className="text-xl font-bold text-white">No Session Results Available</h2>
-        <p className="text-gray-400 text-xs">Run a tactical drill in the simulator to generate scored AAR data.</p>
+      <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
+        <h2 className="text-xl font-heading font-semibold text-white">No Scored Sorties Yet</h2>
+        <p className="text-xs text-[#8C919B]">
+          Complete a drill in the 3D Tactical Simulator to generate your ROE evaluation.
+        </p>
       </div>
     );
   }
 
-  const isPassing = result.overallScore >= 70;
+  const penalties = result.civilianFratricideCount || 0;
+  const kpis = [
+    {
+      label: 'Detection Latency',
+      value: result.avgDetectionLatency ? `${result.avgDetectionLatency}s` : '--',
+      sub: 'Benchmark < 4.0s',
+      icon: Clock,
+      color: 'text-[#56B4E9]',
+      bar: 'bg-[#56B4E9]',
+      pct: Math.max(15, Math.min(100, Math.round((1 - (result.avgDetectionLatency || 3.4) / 10) * 100))),
+    },
+    {
+      label: 'IFF Accuracy',
+      value: `${result.classificationAccuracy ?? 0}%`,
+      sub: 'Mode-5 ID match',
+      icon: Target,
+      color: 'text-[#2ED47A]',
+      bar: 'bg-[#2ED47A]',
+      pct: result.classificationAccuracy ?? 0,
+    },
+    {
+      label: 'ROE Adherence',
+      value: `${result.roeAdherence ?? 0}%`,
+      sub: 'Escalation discipline',
+      icon: ShieldCheck,
+      color: 'text-[#C6F135]',
+      bar: 'bg-[#C6F135]',
+      pct: result.roeAdherence ?? 0,
+    },
+    {
+      label: 'ROE Penalties',
+      value: penalties > 0 ? `-${penalties * 60}` : '0',
+      sub: penalties > 0 ? `${penalties} violation(s)` : 'Clean trigger discipline',
+      icon: AlertTriangle,
+      color: penalties > 0 ? 'text-[#FF6B70]' : 'text-[#2ED47A]',
+      bar: penalties > 0 ? 'bg-[#E5484D]' : 'bg-[#2ED47A]',
+      pct: penalties > 0 ? Math.min(100, penalties * 40) : 100,
+    },
+  ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Header & Status Banner */}
-      <div className="bg-[#121212] border border-white/10 rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#B30000]/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-7 py-5 space-y-5 animate-fade-in">
+      {/* REAL-IMAGE HERO BANNER */}
+      <div className="relative rounded-[26px] overflow-hidden border border-white/[0.1] bg-[#0E1014] shadow-2xl">
+        <img
+          src="./media/mq9-reaper.jpg"
+          alt="Aerial UAV Evaluation"
+          className="absolute inset-0 w-full h-full object-cover opacity-35"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(95deg, rgba(11,12,14,0.96) 0%, rgba(11,12,14,0.84) 55%, rgba(11,12,14,0.68) 100%)',
+          }}
+        />
 
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Award className="w-5 h-5 text-[#FF1A1A]" />
-              <span className="font-heading text-xs text-[#FF1A1A] uppercase tracking-wider font-bold">
-                Mission Scoring & Decision-Tree Debrief
-              </span>
+        <div className="relative z-10 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-6">
+          <div className="space-y-3 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C6F135]/15 border border-[#C6F135]/35 text-[11px] font-mono text-[#C6F135]">
+              <Award className="w-3.5 h-3.5" />
+              <span>ROE Evaluation &amp; Decision-Tree Audit</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-heading font-black text-white uppercase">
-              Tactical Evaluation: {result.scenarioName || 'Air Defense Drill'}
+
+            <h1 className="text-2xl sm:text-4xl font-heading font-semibold text-white tracking-tight leading-tight">
+              {result.scenarioName || 'Air Defense Sortie'}
             </h1>
-            <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-gray-400">
-              <span>SEED: <strong className="text-white">{result.seed}</strong></span>
-              <span>•</span>
-              <span>TRAINEE: <strong className="text-white">{activeTrainee?.name || 'Staff Officer'}</strong></span>
-              <span>•</span>
-              <span>DURATION: <strong className="text-[#FF1A1A]">{result.duration}s</strong></span>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs text-[#B6BCC6] font-mono">
+              <span>Officer: <strong className="text-white">{result.traineeName || activeTrainee?.name || 'Staff Officer'}</strong></span>
+              <span className="text-[#5D626D]">·</span>
+              <span>Seed: <strong className="text-[#C6F135]">{result.seed || 'STD'}</strong></span>
+              <span className="text-[#5D626D]">·</span>
+              <span>Duration: <strong className="text-white">{result.duration}s</strong></span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <span className="px-3 py-1 rounded-full bg-white/[0.08] border border-white/[0.12] text-xs font-medium text-white">
+                {result.badge || 'Qualified Sentry'}
+              </span>
+              {sessions.length > 1 && (
+                <select
+                  value={result.id}
+                  onChange={(e) => {
+                    const found = sessions.find((s) => s.id === e.target.value);
+                    if (found) setResult(found);
+                  }}
+                  className="h-7 px-3 rounded-full bg-[#0B0C0E]/85 border border-white/[0.14] text-[11px] text-[#D8DCE3] outline-none cursor-pointer"
+                >
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      Switch Sortie: {s.scenarioName} ({s.overallScore}%)
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 
-          {/* Grade & Score Pill */}
-          <div className="flex items-center gap-5 bg-[#0A0A0A] border border-white/15 p-4 rounded-xl shadow-lg">
-            <div className="text-center font-mono">
-              <div className="text-[10px] text-gray-400 uppercase">Grade</div>
-              <div className={`text-4xl font-extrabold ${isPassing ? 'text-emerald-400' : 'text-[#FF1A1A]'}`}>
-                {result.grade}
-              </div>
-            </div>
-
-            <div className="h-10 w-px bg-white/10" />
-
-            <div className="text-center font-mono">
-              <div className="text-[10px] text-gray-400 uppercase">Score</div>
-              <div className={`text-4xl font-extrabold ${result.overallScore >= 80 ? 'text-[#FF1A1A] glow-red-text' : result.overallScore >= 60 ? 'text-amber-400' : 'text-red-500'}`}>
-                {result.overallScore}%
-              </div>
-            </div>
-
-            <div className="h-10 w-px bg-white/10" />
-
-            <div>
-              <div className="text-[10px] font-mono text-gray-400 uppercase">Qualification</div>
-              <div className="font-heading text-xs font-bold text-white mt-0.5 uppercase tracking-wide">{result.badge}</div>
-            </div>
+          {/* Circular Score Ring */}
+          <div className="flex items-center gap-5">
+            <ScoreRing score={result.overallScore} grade={result.grade} />
           </div>
         </div>
       </div>
 
-      {/* 4 Score Breakdown Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 font-mono">
-        {/* Detection Latency */}
-        <div className="p-5 rounded-xl bg-[#121212] border border-white/10">
-          <div className="text-xs text-gray-400 uppercase mb-1">Detection Latency</div>
-          <div className="text-2xl font-bold text-[#FF1A1A]">
-            {result.avgDetectionLatency ? `${result.avgDetectionLatency}s` : '--'}
-          </div>
-          <p className="text-[11px] text-gray-400 font-sans mt-2">
-            Target benchmark: &lt; 4.0s. Trainee reaction time from radar appearance to acquisition.
-          </p>
-        </div>
-
-        {/* Classification Accuracy */}
-        <div className="p-5 rounded-xl bg-[#121212] border border-white/10">
-          <div className="text-xs text-gray-400 uppercase mb-1">Classification Accuracy</div>
-          <div className="text-2xl font-bold text-emerald-400">
-            {result.classificationAccuracy}%
-          </div>
-          <p className="text-[11px] text-gray-400 font-sans mt-2">
-            Mode-5 IFF identification and hostile vs benign civilian discrimination.
-          </p>
-        </div>
-
-        {/* ROE Adherence */}
-        <div className="p-5 rounded-xl bg-[#121212] border border-white/10">
-          <div className="text-xs text-gray-400 uppercase mb-1">ROE Adherence</div>
-          <div className="text-2xl font-bold text-amber-400">
-            {result.roeAdherence}%
-          </div>
-          <p className="text-[11px] text-gray-400 font-sans mt-2">
-            Graduated escalation adherence (Monitor &rarr; Warn &rarr; Jam &rarr; Kinetic Engage).
-          </p>
-        </div>
-
-        {/* Penalties */}
-        <div className="p-5 rounded-xl bg-[#121212] border border-white/10">
-          <div className="text-xs text-gray-400 uppercase mb-1">ROE Penalties</div>
-          <div className={`text-2xl font-bold ${result.civilianFratricideCount > 0 ? 'text-[#FF1A1A]' : 'text-emerald-400'}`}>
-            {result.civilianFratricideCount > 0 ? `-${result.civilianFratricideCount * 60} PTS` : 'ZERO PENALTY'}
-          </div>
-          <p className="text-[11px] text-gray-400 font-sans mt-2">
-            {result.civilianFratricideCount > 0
-              ? 'Critical violation: civilian or friendly drone engaged with kinetic weapons.'
-              : 'Flawless trigger discipline: no civilian or friendly collateral damage.'}
-          </p>
-        </div>
+      {/* 4 KPI BREAKDOWN CARDS */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {kpis.map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.label} className="ops-card rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-[#8C919B]">{k.label}</span>
+                <Icon className={`w-4 h-4 ${k.color}`} />
+              </div>
+              <div className={`text-2xl font-heading font-semibold tabular-nums ${k.color}`}>
+                {k.value}
+              </div>
+              <div className="w-full h-1 rounded-full bg-white/[0.08] overflow-hidden">
+                <div className={`h-full rounded-full ${k.bar}`} style={{ width: `${k.pct}%` }} />
+              </div>
+              <div className="text-[10px] font-mono text-[#6D727D]">{k.sub}</div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Decision-Tree Visualizer */}
-      <DecisionTreeVisualizer contactEvaluations={result.contactEvaluations} />
+      {/* INTERACTIVE REAL-IMAGE DECISION-TREE AUDIT */}
+      <DecisionTreeVisualizer contactEvaluations={result.contactEvaluations || []} />
 
-      {/* Action Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-xl bg-[#121212] border border-white/10 font-mono">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => exportSessionReportPDF(result, activeTrainee)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0A0A0A] border border-white/15 hover:border-[#FF1A1A] text-[#FF1A1A] text-xs font-bold transition-all shadow-sm cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>Download Certified PDF Dossier</span>
-          </button>
-        </div>
+      {/* CLEAN ACTION FOOTER */}
+      <div className="ops-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <button
+          onClick={() => exportSessionReportPDF(result, activeTrainee)}
+          className="h-9 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-xs font-medium text-[#D8DCE3] flex items-center gap-2 cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5 text-[#C6F135]" />
+          <span>Download PDF Dossier</span>
+        </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={onRetryScenario}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0A0A0A] border border-white/15 hover:border-white text-white text-xs font-bold transition-all cursor-pointer"
+            className="h-9 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-xs font-medium text-white flex items-center gap-2 cursor-pointer"
           >
-            <RotateCcw className="w-4 h-4" />
-            <span>Replay This Drill</span>
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Replay Drill</span>
           </button>
 
           <button
             onClick={onGoToAAR}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#B30000] hover:bg-[#FF1A1A] text-white text-xs font-bold transition-all shadow-red-glow cursor-pointer"
+            className="h-9 px-5 rounded-xl ops-lime-btn text-xs flex items-center gap-2 cursor-pointer"
           >
-            <span>Proceed to 3D AAR Replay</span>
-            <ArrowRight className="w-4 h-4" />
+            <span>Open 3D AAR Replay</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
     </div>
   );
 }
-

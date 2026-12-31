@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Client Data Layer Facade
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Abstracted repository layer backed by LocalStorage with fallback defaults.
  * Can be swapped for a secure REST/GraphQL backend in production.

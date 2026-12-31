@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Procedural Military Tactical Voice Comms
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Uses browser's native Web Speech API to synthesize tactical C2 voice alerts
  * (Early Warning, Target Lock, ROE Warnings) with zero external network or API dependency.

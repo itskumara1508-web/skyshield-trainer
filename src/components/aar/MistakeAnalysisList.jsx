@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertOctagon, ArrowRight } from 'lucide-react';
+import { AlertTriangle, ArrowRight } from 'lucide-react';
 
 export function MistakeAnalysisList({ commonMistakes = [], onPracticeMistake = () => {} }) {
   const defaultMistakes = [
@@ -7,91 +7,90 @@ export function MistakeAnalysisList({ commonMistakes = [], onPracticeMistake = (
       mistake: 'Premature Engagement on Civilian Drone',
       count: 4,
       severity: 'CRITICAL',
-      doctrineFix: 'Enforce RF warning & optical confirmation prior to authorizing kinetic weapons in mixed airspace.'
+      doctrineFix: 'Enforce RF warning & optical confirmation prior to authorizing kinetic weapons in mixed airspace.',
     },
     {
       mistake: 'Hesitation on High-Speed Attack Dives',
       count: 3,
       severity: 'HIGH',
-      doctrineFix: 'If closing rate exceeds 15 m/s inside 35m perimeter, transition immediately from RF jam to kinetic intercept.'
+      doctrineFix: 'If closing rate exceeds 15 m/s inside 35m perimeter, transition immediately from RF jam to intercept.',
     },
     {
-      mistake: 'Interceptor Ammunition Expended on Ghost Tracks',
+      mistake: 'Ammo Expended on Ghost Tracks',
       count: 3,
       severity: 'MEDIUM',
-      doctrineFix: 'Cross-check EO/IR thermal channel: EW phantom tracks lack optical and thermal radiation signatures.'
+      doctrineFix: 'Cross-check EO/IR thermal channel: EW phantom tracks lack optical and thermal signatures.',
     },
     {
-      mistake: 'Delayed Airspace Pickup in Degraded Radar Conditions',
+      mistake: 'Delayed Pickup in Degraded Radar Conditions',
       count: 2,
       severity: 'MEDIUM',
-      doctrineFix: 'Expand optical scan sectors when radar confidence falls below 60% due to rain or terrain clutter.'
-    }
+      doctrineFix: 'Expand optical scan sectors when radar confidence falls below 60% due to clutter.',
+    },
   ];
 
   const displayList = commonMistakes.length > 0 ? commonMistakes : defaultMistakes;
 
+  const badgeStyle = (sev, count) => {
+    if (sev === 'CRITICAL' || count >= 4) return 'bg-[#E5484D]/15 text-[#FF6B70] border-[#E5484D]/35';
+    if (sev === 'HIGH') return 'bg-[#F5A623]/15 text-[#F5B841] border-[#F5A623]/35';
+    return 'bg-white/[0.06] text-[#B6BCC6] border-white/[0.1]';
+  };
+
   return (
-    <div className="bg-[#121212] border border-white/10 rounded-xl p-5 shadow-xl">
-      <div className="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
-        <div className="flex items-center gap-2">
-          <AlertOctagon className="w-5 h-5 text-[#FF1A1A]" />
+    <div className="ops-card rounded-[22px] p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-[#F5A623]/15 border border-[#F5A623]/30 flex items-center justify-center text-[#F5A623]">
+            <AlertTriangle className="w-4 h-4" />
+          </div>
           <div>
-            <h3 className="font-heading text-sm font-bold text-white uppercase tracking-wider">
-              Diagnostic: Recurring Tactical Deficiencies
+            <h3 className="font-heading text-sm font-semibold text-white">
+              Recurring Tactical Deficiencies
             </h3>
-            <p className="text-xs text-gray-400 font-sans">
-              Algorithmic pattern recognition of common operator errors and remediation steps
+            <p className="text-[11px] text-[#8C919B]">
+              Automated pattern diagnosis and targeted remediation drills
             </p>
           </div>
         </div>
-        <span className="text-[10px] font-mono text-[#FF1A1A] px-2 py-0.5 rounded bg-[#B30000]/15 border border-[#FF1A1A]/40 font-bold uppercase">
-          CORRECTIVE ACTIONS
+        <span className="text-[10px] font-mono text-[#F5B841] px-2.5 py-0.5 rounded-full bg-[#F5A623]/12 border border-[#F5A623]/30">
+          {displayList.length} patterns
         </span>
       </div>
 
-      <div className="space-y-3 font-mono text-xs">
-        {displayList.map((item, idx) => {
-          const isCritical = item.severity === 'CRITICAL' || item.count >= 4;
-          return (
-            <div
-              key={idx}
-              className={`p-3.5 rounded-xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-3 ${
-                isCritical
-                  ? 'bg-[#B30000]/10 border-[#FF1A1A]/40'
-                  : 'bg-[#0A0A0A] border-white/10'
-              }`}
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                    isCritical
-                      ? 'bg-[#B30000] text-white shadow-red-glow-sm'
-                      : 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
-                  }`}>
-                    {item.severity || 'TACTICAL ERROR'}
-                  </span>
-                  <span className="font-bold text-white text-sm font-sans">{item.mistake}</span>
-                  <span className="text-gray-400">({item.count} occurrences)</span>
-                </div>
-                <div className="text-xs text-gray-300 font-sans pl-1">
-                  <strong className="text-[#FF1A1A] font-mono">Remediation: </strong>
-                  {item.doctrineFix || 'Conduct targeted retraining scenarios under degraded sensor conditions.'}
-                </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {displayList.map((item, idx) => (
+          <div
+            key={idx}
+            className="p-4 rounded-2xl bg-white/[0.025] border border-white/[0.08] hover:border-white/[0.16] transition-colors flex flex-col justify-between gap-3"
+          >
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`px-2 py-0.5 rounded-full border text-[9px] font-medium ${badgeStyle(item.severity, item.count)}`}>
+                  {item.severity || 'MEDIUM'}
+                </span>
+                <span className="text-[10px] font-mono text-[#6D727D] tabular-nums">
+                  {item.count} events
+                </span>
               </div>
-
-              <button
-                onClick={() => onPracticeMistake(item.mistake)}
-                className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A0A0A] border border-[#FF1A1A]/40 hover:bg-[#B30000]/20 text-[#FF1A1A] font-mono text-xs font-bold transition-all shadow-red-glow-sm cursor-pointer"
-              >
-                <span>Drill This Weakness</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="text-sm font-heading font-semibold text-white">
+                {item.mistake}
+              </div>
+              <p className="text-xs text-[#A3A8B3] leading-relaxed">
+                {item.doctrineFix || 'Conduct targeted retraining scenarios under degraded sensor conditions.'}
+              </p>
             </div>
-          );
-        })}
+
+            <button
+              onClick={() => onPracticeMistake(item.mistake)}
+              className="self-start h-8 px-3 rounded-xl bg-white/[0.05] hover:bg-[#C6F135] text-[#D8DCE3] hover:text-[#0B0C0E] border border-white/[0.08] text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <span>Drill Weakness</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
-

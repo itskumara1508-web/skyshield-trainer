@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Top Command & Control Header
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Features national tri-colour stripe, live military clock, officer authentication
  * status, simulation state indicators, and settings navigation.
@@ -114,7 +114,7 @@ export function Header({ activeTab, onTabChange }) {
                   TRAINER
                 </span>
                 <span className="hidden sm:inline-block text-[10px] text-gray-400 border border-white/10 px-1.5 py-0.5 rounded bg-[#0A0A0A]">
-                  SIH26247
+                  DSSC
                 </span>
               </div>
               <div className="text-[11px] text-gray-400 tracking-tight hidden sm:block font-subheading">

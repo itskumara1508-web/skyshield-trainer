@@ -1,120 +1,166 @@
 import React from 'react';
-import { Target, Flag, AlertTriangle, ShieldCheck, UserCheck, HelpCircle, Eye } from 'lucide-react';
+import { Target, Flag, AlertTriangle } from 'lucide-react';
 import { useSimulator } from '../../context/SimulatorContext';
 import { Badge } from '../common/Badge';
+import { DRONE_MEDIA } from '../../data/droneMedia';
+
+const modelToMedia = (modelType) => {
+  if (modelType === 'delta_wing') return DRONE_MEDIA.shahed_delta;
+  if (modelType === 'fpv_racer') return DRONE_MEDIA.fpv_kamikaze;
+  if (modelType === 'heavy_hexacopter') return DRONE_MEDIA.heavy_hexacopter;
+  if (modelType === 'fixed_wing_recon') return DRONE_MEDIA.fixed_wing_recon;
+  if (modelType === 'tethered_sentry') return DRONE_MEDIA.tethered_sentry;
+  if (modelType === 'civilian_cargo') return DRONE_MEDIA.civilian_cargo;
+  if (modelType === 'swarm_decoy') return DRONE_MEDIA.swarm_decoy;
+  return DRONE_MEDIA.matrice_quad;
+};
 
 export function TrackListPanel() {
   const { contacts, selectedContactId, setSelectedContactId, flagDetected, classifyContact } = useSimulator();
 
   return (
-    <div className="flex flex-col h-full bg-[#121212]/95 border border-white/10 rounded-xl p-3.5 backdrop-blur-md overflow-hidden">
-      {/* Panel Header */}
-      <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/10">
+    <div className="flex flex-col h-full ops-glass-strong rounded-2xl p-3.5 overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/[0.08]">
         <div className="flex items-center gap-2">
-          <Target className="w-4 h-4 text-[#FF1A1A]" />
-          <span className="font-heading text-xs font-bold text-white uppercase tracking-wider">
-            Airspace Tracks ({contacts.length})
+          <Target className="w-4 h-4 text-[#C6F135]" />
+          <span className="font-heading text-xs font-semibold text-white tracking-tight">
+            Airspace Tracks
+          </span>
+          <span className="px-1.5 py-0.2 rounded-full bg-white/[0.07] text-[10px] font-mono text-[#8C919B] tabular-nums">
+            {contacts.length}
           </span>
         </div>
-        <span className="text-[10px] font-mono text-gray-400">
-          HOTKEYS: [1-4] Classify | [Tab] Cycle
-        </span>
+        <span className="text-[9px] font-mono text-[#6D727D]">[TAB] Cycle</span>
       </div>
 
-      {/* Tracks Scrollable List */}
+      {/* Scrollable Contact Cards */}
       <div className="flex-1 overflow-y-auto space-y-2 pr-1">
         {contacts.length === 0 ? (
-          <div className="text-center py-8 text-gray-500 text-xs font-mono">
-            No contacts currently acquired by radar perimeter.
+          <div className="text-center py-10 text-[#6D727D] text-xs font-mono">
+            Awaiting radar contacts...
           </div>
         ) : (
-          contacts.map(c => {
+          contacts.map((c) => {
             const isSelected = c.id === selectedContactId;
             const isDropout = c.isDropout;
             const isNeutralized = c.neutralized;
+            const media = modelToMedia(c.modelType);
+            const conf = c.radarConfidence || 0;
 
             return (
               <div
                 key={c.id}
                 onClick={() => setSelectedContactId(c.id)}
-                className={`p-3 rounded-lg border cursor-pointer transition-all ${
+                className={`p-2.5 rounded-xl border cursor-pointer transition-all ${
                   isSelected
-                    ? 'bg-[#B30000]/15 border-[#FF1A1A] shadow-red-glow-sm'
-                    : 'bg-[#0A0A0A] border-white/10 hover:border-white/20'
-                } ${isDropout ? 'opacity-40 animate-pulse' : ''} ${
-                  isNeutralized ? 'border-red-900/40 bg-red-950/10 opacity-60' : ''
+                    ? 'bg-[#191B20]/95 border-[#C6F135]/60 shadow-lime-glow-sm'
+                    : 'bg-white/[0.03] border-white/[0.07] hover:border-white/[0.18]'
+                } ${isDropout ? 'opacity-45 animate-pulse' : ''} ${
+                  isNeutralized ? 'opacity-55 border-white/[0.05]' : ''
                 }`}
               >
-                {/* Track Title Row */}
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-white">{c.callsign}</span>
-                    {c.isGhost && (
-                      <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-neutral-800 text-gray-400 border border-neutral-700">
-                        GHOST TRACK
+                {/* Top Row: Thumbnail + Callsign + Badge */}
+                <div className="flex items-center gap-2.5 mb-2">
+                  <img
+                    src={media.image}
+                    onError={(e) => {
+                      e.currentTarget.src = media.fallbackImage;
+                    }}
+                    alt={c.callsign}
+                    className="w-10 h-8 rounded-lg object-cover bg-[#0B0C0E] border border-white/[0.08] shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-mono text-[11px] font-semibold text-white truncate">
+                        {c.callsign}
                       </span>
-                    )}
-                    {isNeutralized && (
-                      <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-[#B30000]/20 text-[#FF1A1A] border border-[#FF1A1A]/40 font-bold">
-                        NEUTRALIZED
-                      </span>
-                    )}
+                      <Badge category={c.userCategory || 'unknown'} size="sm" dot />
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      {c.isGhost && (
+                        <span className="text-[9px] font-mono px-1.5 rounded bg-white/[0.06] text-[#8C919B]">
+                          Ghost
+                        </span>
+                      )}
+                      {isNeutralized && (
+                        <span className="text-[9px] font-mono px-1.5 rounded bg-[#E5484D]/15 text-[#FF6B70]">
+                          Neutralized
+                        </span>
+                      )}
+                      {!isNeutralized && !c.isGhost && (
+                        <span className="text-[10px] text-[#6D727D] truncate">
+                          {media.shortName}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <Badge category={c.userCategory || 'unknown'} size="sm" />
                 </div>
 
-                {/* Telemetry Grid */}
-                <div className="grid grid-cols-3 gap-2 text-[11px] font-mono text-gray-400 mb-2.5">
-                  <div>
-                    <span className="text-[9px] block text-gray-500">RANGE</span>
-                    <span className="text-white font-semibold">{c.distance ? `${Math.round(c.distance)}m` : '--'}</span>
+                {/* Telemetry Row */}
+                <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono mb-2">
+                  <div className="px-2 py-1 rounded-lg bg-[#0B0C0E]/70 border border-white/[0.05]">
+                    <span className="text-[8px] text-[#6D727D] block">RNG</span>
+                    <span className="text-white font-semibold tabular-nums">
+                      {c.distance ? `${Math.round(c.distance)}m` : '--'}
+                    </span>
                   </div>
-                  <div>
-                    <span className="text-[9px] block text-gray-500">ALTITUDE</span>
-                    <span className="text-white font-semibold">{c.altitude ? `${Math.round(c.altitude)}m` : '--'}</span>
+                  <div className="px-2 py-1 rounded-lg bg-[#0B0C0E]/70 border border-white/[0.05]">
+                    <span className="text-[8px] text-[#6D727D] block">ALT</span>
+                    <span className="text-white font-semibold tabular-nums">
+                      {c.altitude ? `${Math.round(c.altitude)}m` : '--'}
+                    </span>
                   </div>
-                  <div>
-                    <span className="text-[9px] block text-gray-500">RDR CONF</span>
-                    <span className={`font-semibold ${c.radarConfidence > 70 ? 'text-[#FF1A1A]' : c.radarConfidence > 40 ? 'text-amber-400' : 'text-red-500'}`}>
-                      {c.radarConfidence || 0}%
+                  <div className="px-2 py-1 rounded-lg bg-[#0B0C0E]/70 border border-white/[0.05]">
+                    <span className="text-[8px] text-[#6D727D] block">CONF</span>
+                    <span
+                      className={`font-semibold tabular-nums ${
+                        conf > 70
+                          ? 'text-[#C6F135]'
+                          : conf > 40
+                          ? 'text-[#F5A623]'
+                          : 'text-[#E5484D]'
+                      }`}
+                    >
+                      {conf}%
                     </span>
                   </div>
                 </div>
 
                 {/* Dropout Warning */}
                 {isDropout && (
-                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-amber-400 mb-2">
-                    <AlertTriangle className="w-3 h-3" />
-                    <span>RADAR DROPOUT / TRACK LOSS</span>
+                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#F5B841] mb-2 px-1">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>Radar dropout · track lost</span>
                   </div>
                 )}
 
-                {/* Detection Flag Button */}
+                {/* Flag Button (matches [SPACE] hotkey) */}
                 {!c.detected && !isNeutralized && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       flagDetected(c.id);
                     }}
-                    className="w-full mb-2 py-1 px-2 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-400 text-xs font-mono font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full mb-2 py-1.5 px-2.5 rounded-lg bg-[#F5A623]/15 hover:bg-[#F5A623]/25 border border-[#F5A623]/40 text-[#F5B841] text-[10px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Flag className="w-3.5 h-3.5" />
-                    <span>Flag Contact as Detected (Key: D)</span>
+                    <Flag className="w-3 h-3" />
+                    <span>Flag Track [SPACE]</span>
                   </button>
                 )}
 
-                {/* Trainee Classification Buttons */}
+                {/* Classification Pills */}
                 {!isNeutralized && (
-                  <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-white/10">
+                  <div className="grid grid-cols-3 gap-1 pt-1.5 border-t border-white/[0.07]">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         classifyContact(c.id, 'hostile');
                       }}
-                      className={`py-1 px-1 rounded text-[10px] font-mono font-bold transition-all border ${
+                      className={`py-1 rounded-lg text-[10px] font-medium transition-all border cursor-pointer ${
                         c.userCategory === 'hostile'
-                          ? 'bg-[#B30000] text-white border-[#FF1A1A] shadow-red-glow-sm'
-                          : 'bg-[#0A0A0A] text-[#FF1A1A] border-[#B30000]/40 hover:bg-[#B30000]/20'
+                          ? 'bg-[#E5484D] text-white border-[#E5484D]'
+                          : 'bg-white/[0.03] text-[#FF6B70] border-white/[0.08] hover:border-[#E5484D]/50'
                       }`}
                     >
                       Hostile [1]
@@ -124,10 +170,10 @@ export function TrackListPanel() {
                         e.stopPropagation();
                         classifyContact(c.id, 'friendly');
                       }}
-                      className={`py-1 px-1 rounded text-[10px] font-mono font-bold transition-all border ${
+                      className={`py-1 rounded-lg text-[10px] font-medium transition-all border cursor-pointer ${
                         c.userCategory === 'friendly'
-                          ? 'bg-emerald-600 text-white border-emerald-400'
-                          : 'bg-[#0A0A0A] text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/20'
+                          ? 'bg-[#2ED47A] text-[#0B0C0E] font-semibold border-[#2ED47A]'
+                          : 'bg-white/[0.03] text-[#2ED47A] border-white/[0.08] hover:border-[#2ED47A]/50'
                       }`}
                     >
                       Friendly [2]
@@ -137,10 +183,10 @@ export function TrackListPanel() {
                         e.stopPropagation();
                         classifyContact(c.id, 'benign');
                       }}
-                      className={`py-1 px-1 rounded text-[10px] font-mono font-bold transition-all border ${
+                      className={`py-1 rounded-lg text-[10px] font-medium transition-all border cursor-pointer ${
                         c.userCategory === 'benign'
-                          ? 'bg-sky-600 text-white border-sky-400'
-                          : 'bg-[#0A0A0A] text-sky-400 border-sky-500/40 hover:bg-sky-500/20'
+                          ? 'bg-[#56B4E9] text-[#0B0C0E] font-semibold border-[#56B4E9]'
+                          : 'bg-white/[0.03] text-[#6EC2F2] border-white/[0.08] hover:border-[#56B4E9]/50'
                       }`}
                     >
                       Benign [3]
@@ -155,4 +201,3 @@ export function TrackListPanel() {
     </div>
   );
 }
-

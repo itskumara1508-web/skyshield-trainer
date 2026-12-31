@@ -1,111 +1,120 @@
 import React from 'react';
-import { Eye, ShieldAlert, RadioTower, Flame, Crosshair } from 'lucide-react';
+import { Eye, ShieldAlert, RadioTower, Crosshair, Zap } from 'lucide-react';
 import { useSimulator } from '../../context/SimulatorContext';
+import { DRONE_MEDIA } from '../../data/droneMedia';
+
+const modelToMedia = (modelType) => {
+  if (modelType === 'delta_wing') return DRONE_MEDIA.shahed_delta;
+  if (modelType === 'fpv_racer') return DRONE_MEDIA.fpv_kamikaze;
+  if (modelType === 'heavy_hexacopter') return DRONE_MEDIA.heavy_hexacopter;
+  if (modelType === 'fixed_wing_recon') return DRONE_MEDIA.fixed_wing_recon;
+  if (modelType === 'tethered_sentry') return DRONE_MEDIA.tethered_sentry;
+  if (modelType === 'civilian_cargo') return DRONE_MEDIA.civilian_cargo;
+  if (modelType === 'swarm_decoy') return DRONE_MEDIA.swarm_decoy;
+  return DRONE_MEDIA.matrice_quad;
+};
 
 export function ResponseControlPanel() {
   const { contacts, selectedContactId, executeResponse } = useSimulator();
 
-  const selectedContact = contacts.find(c => c.id === selectedContactId);
+  const selectedContact = contacts.find((c) => c.id === selectedContactId);
   const isNeutralized = selectedContact?.neutralized;
+  const media = selectedContact ? modelToMedia(selectedContact.modelType) : null;
 
   return (
-    <div className="bg-[#121212]/95 border border-white/10 rounded-xl p-3.5 backdrop-blur-md">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-2 mb-3 border-b border-white/10">
-        <div className="flex items-center gap-2">
-          <Crosshair className="w-4 h-4 text-[#FF1A1A]" />
-          <span className="font-heading text-xs font-bold text-white uppercase tracking-wider">
-            Counter-UAS Response & ROE
-          </span>
-        </div>
-        <span className="text-[10px] font-mono text-gray-400">
-          TARGET: {selectedContact ? selectedContact.callsign : 'NONE SELECTED'}
-        </span>
+    <div className="ops-glass-strong rounded-2xl p-3 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3 w-full">
+      {/* Left: Selected Target Info */}
+      <div className="flex items-center gap-3 min-w-0">
+        {selectedContact && media ? (
+          <>
+            <img
+              src={media.image}
+              onError={(e) => {
+                e.currentTarget.src = media.fallbackImage;
+              }}
+              alt={selectedContact.callsign}
+              className="w-12 h-9 rounded-xl object-cover bg-[#0B0C0E] border border-white/[0.1] shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-semibold text-white truncate">
+                  {selectedContact.callsign}
+                </span>
+                <span className="text-[10px] font-mono text-[#C6F135] tabular-nums">
+                  {selectedContact.distance ? `${Math.round(selectedContact.distance)}m` : '--'}
+                </span>
+              </div>
+              <div className="text-[10px] text-[#8C919B] truncate">
+                {isNeutralized
+                  ? 'Neutralized · Safeties locked'
+                  : selectedContact.userResponse
+                  ? `Active ROE: ${selectedContact.userResponse.replace('_', ' ')}`
+                  : 'Select ROE action'}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex items-center gap-2.5 text-xs text-[#8C919B] px-1">
+            <Crosshair className="w-4 h-4 text-[#C6F135]" />
+            <span>Click a 3D drone or track to unlock ROE controls</span>
+          </div>
+        )}
       </div>
 
-      {!selectedContact ? (
-        <div className="p-4 text-center text-xs font-mono text-gray-400 bg-[#0A0A0A] rounded-lg border border-dashed border-white/10">
-          Click any 3D drone or radar track in the track list to unlock countermeasure response controls.
-        </div>
-      ) : isNeutralized ? (
-        <div className="p-3 text-center text-xs font-mono text-[#FF1A1A] bg-[#B30000]/10 rounded-lg border border-[#FF1A1A]/30 font-bold">
-          Target {selectedContact.callsign} is NEUTRALIZED. Weapon safeties engaged.
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {/* Active Target Banner */}
-          <div className="flex items-center justify-between p-2 rounded bg-[#0A0A0A] border border-[#FF1A1A]/30 text-xs font-mono">
-            <span className="text-white font-bold">{selectedContact.callsign}</span>
-            <span className="text-[#FF1A1A]">
-              Dist: {selectedContact.distance ? `${Math.round(selectedContact.distance)}m` : '--'}
-            </span>
-            <span className="uppercase text-amber-400">
-              {selectedContact.userResponse ? `Current: ${selectedContact.userResponse.replace('_', ' ')}` : 'Awaiting ROE'}
-            </span>
-          </div>
+      {/* Right: 4 Graduated ROE Action Buttons */}
+      <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+        <button
+          disabled={!selectedContact || isNeutralized}
+          onClick={() => selectedContact && executeResponse(selectedContact.id, 'monitor')}
+          className={`h-9 px-3 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+            selectedContact?.userResponse === 'monitor'
+              ? 'bg-[#F4F5F7] text-[#0B0C0E] border-[#F4F5F7] font-semibold'
+              : 'bg-white/[0.045] hover:bg-white/[0.09] border-white/[0.09] text-[#D8DCE3]'
+          }`}
+        >
+          <Eye className="w-3.5 h-3.5" />
+          <span>Monitor</span>
+          <span className="text-[9px] font-mono opacity-60">M</span>
+        </button>
 
-          {/* 4 Standard Tactical Actions */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
-            {/* Monitor */}
-            <button
-              onClick={() => executeResponse(selectedContact.id, 'monitor')}
-              className={`p-2.5 rounded-lg border flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
-                selectedContact.userResponse === 'monitor' || selectedContact.userResponse === 'MONITOR'
-                  ? 'bg-white/10 border-white text-white font-bold'
-                  : 'bg-[#0A0A0A] border-white/10 hover:border-white/30 text-gray-400 hover:text-white'
-              }`}
-            >
-              <Eye className="w-4 h-4 mb-1 text-gray-300" />
-              <span className="text-xs font-bold">MONITOR [M]</span>
-              <span className="text-[9px] text-gray-500">Passive track</span>
-            </button>
+        <button
+          disabled={!selectedContact || isNeutralized}
+          onClick={() => selectedContact && executeResponse(selectedContact.id, 'warn')}
+          className={`h-9 px-3 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+            selectedContact?.userResponse === 'warn'
+              ? 'bg-[#F5A623] text-[#0B0C0E] border-[#F5A623] font-semibold'
+              : 'bg-white/[0.045] hover:bg-[#F5A623]/15 border-white/[0.09] hover:border-[#F5A623]/40 text-[#F5B841]'
+          }`}
+        >
+          <ShieldAlert className="w-3.5 h-3.5" />
+          <span>Warn</span>
+          <span className="text-[9px] font-mono opacity-70">W</span>
+        </button>
 
-            {/* Warn / IFF */}
-            <button
-              onClick={() => executeResponse(selectedContact.id, 'warn')}
-              className={`p-2.5 rounded-lg border flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
-                selectedContact.userResponse === 'warn' || selectedContact.userResponse === 'WARN'
-                  ? 'bg-amber-500/20 border-amber-500 text-amber-400 shadow-amber-glow font-bold'
-                  : 'bg-[#0A0A0A] border-white/10 hover:border-amber-500/50 text-gray-400 hover:text-white'
-              }`}
-            >
-              <ShieldAlert className="w-4 h-4 mb-1 text-amber-400" />
-              <span className="text-xs font-bold">WARN [W]</span>
-              <span className="text-[9px] text-gray-500">RF IFF challenge</span>
-            </button>
+        <button
+          disabled={!selectedContact || isNeutralized}
+          onClick={() => selectedContact && executeResponse(selectedContact.id, 'escalate')}
+          className={`h-9 px-3 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+            selectedContact?.userResponse === 'escalate'
+              ? 'bg-[#F5A623]/25 text-[#F5B841] border-[#F5A623] font-semibold'
+              : 'bg-white/[0.045] hover:bg-[#F5A623]/15 border-white/[0.09] hover:border-[#F5A623]/40 text-[#D8DCE3]'
+          }`}
+        >
+          <RadioTower className="w-3.5 h-3.5 text-[#F5A623]" />
+          <span>RF Jam</span>
+          <span className="text-[9px] font-mono opacity-60">J</span>
+        </button>
 
-            {/* Escalate / Jam (Soft-kill) */}
-            <button
-              onClick={() => executeResponse(selectedContact.id, 'escalate')}
-              className={`p-2.5 rounded-lg border flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
-                selectedContact.userResponse === 'escalate' || selectedContact.userResponse === 'ESCALATE_JAM'
-                  ? 'bg-[#B30000]/30 border-[#FF1A1A] text-[#FF1A1A] shadow-red-glow-sm font-bold'
-                  : 'bg-[#0A0A0A] border-white/10 hover:border-[#FF1A1A]/50 text-gray-400 hover:text-white'
-              }`}
-            >
-              <RadioTower className="w-4 h-4 mb-1 text-[#FF1A1A]" />
-              <span className="text-xs font-bold">JAM / EW [J]</span>
-              <span className="text-[9px] text-gray-500">Soft-kill C2</span>
-            </button>
-
-            {/* Engage Kinetic / Hard-kill */}
-            <button
-              onClick={() => executeResponse(selectedContact.id, 'engage')}
-              className={`p-2.5 rounded-lg border flex flex-col items-center justify-center text-center transition-all cursor-pointer ${
-                selectedContact.userResponse === 'engage' || selectedContact.userResponse === 'ENGAGE_KINETIC'
-                  ? 'bg-[#B30000] text-white border-[#FF1A1A] shadow-red-glow font-bold'
-                  : 'bg-[#B30000]/15 border-[#B30000]/40 text-[#FF1A1A] hover:bg-[#B30000]/30'
-              }`}
-            >
-              <Flame className="w-4 h-4 mb-1 text-[#FF1A1A]" />
-              <span className="text-xs font-bold">ENGAGE [E]</span>
-              <span className="text-[9px] text-gray-400">Laser intercept</span>
-            </button>
-          </div>
-
-        </div>
-      )}
+        <button
+          disabled={!selectedContact || isNeutralized}
+          onClick={() => selectedContact && executeResponse(selectedContact.id, 'engage')}
+          className="h-9 px-4 rounded-xl ops-lime-btn text-[11px] flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+        >
+          <Zap className="w-3.5 h-3.5" />
+          <span>Engage</span>
+          <span className="text-[9px] font-mono opacity-70">E</span>
+        </button>
+      </div>
     </div>
   );
 }
-

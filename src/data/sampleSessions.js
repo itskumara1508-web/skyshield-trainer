@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Pre-filled Trainee Session History
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * 10 Detailed session records with 3D flight path coordinates, decision events,
  * and scoring metrics for immediate population of AAR Dashboard and Replay Viewers.

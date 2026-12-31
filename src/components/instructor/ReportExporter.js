@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Official Dossier & Telemetry Exporter
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Generates Ministry of Defence certified PDF mission debrief dossiers via jsPDF
  * and tabular CSV data for integration with military ADGES log systems.
@@ -94,7 +94,7 @@ export function exportSessionReportPDF(result = {}, activeTrainee = {}) {
 
   doc.setFontSize(9);
   doc.setTextColor(255, 26, 26); // #FF1A1A
-  doc.text('DEFENCE SERVICES STAFF COLLEGE • MINISTRY OF DEFENCE • SIH26247', 14, 28);
+  doc.text('DEFENCE SERVICES STAFF COLLEGE • MINISTRY OF DEFENCE', 14, 28);
 
   // Divider Line
   doc.setDrawColor(255, 255, 255);
@@ -206,7 +206,7 @@ export function exportSessionReportPDF(result = {}, activeTrainee = {}) {
   doc.setFontSize(8);
   doc.setTextColor(120, 120, 120);
   doc.text('DSSC OPERATIONAL EVALUATION ARCHIVE • CLASSIFICATION: RESTRICTED DRILL RECORD', 14, 283);
-  doc.text('Generated via SkyShield Trainer Platform (SIH 2026 Autonomous Drone Defense)', 14, 288);
+  doc.text('Generated via SkyShield Trainer Platform (Autonomous Drone Defense)', 14, 288);
 
   doc.save(`DSSC_AAR_DEBRIEF_${result.seed || 'SESSION'}_${Date.now()}.pdf`);
 }

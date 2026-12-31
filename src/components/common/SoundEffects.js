@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Procedural Web Audio Synthesizer
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Synthesizes military sonar, radar lock, defensive alarms, and weapon discharges
  * in real-time via the Web Audio API with zero external asset dependencies.

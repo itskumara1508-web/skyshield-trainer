@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Procedural Scenario Generator
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Uses seed-based deterministic pseudo-random number generator (Mulberry32)
  * to synthesize 100% reproducible tactical scenarios.

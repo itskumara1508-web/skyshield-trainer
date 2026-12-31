@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Adaptive Difficulty Engine
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Dynamically adjusts swarm size, sensor degradation, false track generation,
  * and intercept time windows based on trainee performance metrics.

@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Certified DSSC / MoD Scripted Scenarios
- * SIH26247 DSSC / MoD Counter-Drone Simulation Platform
+ * DSSC / MoD Counter-Drone Simulation Platform
  * 
  * 8 Official Benchmark Counter-UAS Doctrines covering diverse operational theaters:
  * 1. Operation Silent Horizon (Himalayan Ridge FOB Night Infiltration)

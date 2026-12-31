@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Decision-Tree Scoring Engine
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Evaluates trainee performance across:
  * 1. Detection latency (reaction speed)

@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Authentication Context
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Manages military sentry credentials, security clearance levels,
  * active session tokens, and login/logout state.

@@ -1,782 +1,769 @@
 /**
- * SkyShield Trainer - Complete Drone Arsenal & Technical Systems Page
- * SIH26247 DSSC / MoD Counter-Drone Simulation
- * 
- * Interactive 3D technical encyclopedia covering all asymmetric drone platforms,
- * working mechanisms, remote range datalinks, aerodynamics, and C-UAS countermeasures.
+ * SkyShield Ops - Airframe & Payload Cutaway Inspection View
+ * Matches the Haulix TX-9913-HX Cargo Layout + Packages detail screen:
+ *   - Breadcrumb + Status Header + Lime Primary Action CTA
+ *   - Tabs: Overview | Payload & Modules | Sorties | Maintenance | Alerts
+ *   - Left Stage (65%): Real Drone Video / Real Photo Cutaway with clickable module slots / 3D Model
+ *   - Right Drawer (35%): Stacked expandable Payload & Subsystem Cards with Risk Score bar
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Center } from '@react-three/drei';
+import {
+  ArrowLeft,
+  Wrench,
+  Power,
+  Zap,
+  Volume2,
+  Flame,
+  Play,
+  Image as ImageIcon,
+  Box,
+  GitCompare,
+  AlertTriangle,
+  Radio,
+  Crosshair,
+  ShieldCheck,
+  X,
+  CheckCircle2,
+  Activity,
+  ChevronRight,
+} from 'lucide-react';
 import { DroneModel } from '../components/3d/DroneModel';
 import { DRONE_CATALOG } from '../data/droneCatalog';
+import { DRONE_MEDIA } from '../data/droneMedia';
 import { playSound, playDroneAcousticPitch } from '../components/common/SoundEffects';
 import { speakTacticalAlert } from '../components/common/RadioComms';
-import {
-  Shield,
-  Radio,
-  Eye,
-  Volume2,
-  Crosshair,
-  AlertTriangle,
-  CheckCircle2,
-  Search,
-  Sliders,
-  ChevronRight,
-  Flame,
-  Activity,
-  Layers,
-  Target,
-  Compass,
-  ArrowUpRight,
-  Zap,
-  Info,
-  Maximize2,
-  RotateCw,
-  GitCompare,
-  Download,
-  ExternalLink,
-  Cpu,
-  Navigation,
-  Wind,
-  BatteryCharging,
-  Wifi,
-  RadioTower,
-  Camera,
-  X,
-} from 'lucide-react';
 
-export function DronePage({ onLaunchSimulation }) {
-  const [selectedDroneId, setSelectedDroneId] = useState(DRONE_CATALOG[0].id);
-  const [filterClass, setFilterClass] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('optical'); // 'optical' | 'thermal' | 'wireframe'
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [cameraPreset, setCameraPreset] = useState('isometric'); // 'isometric' | 'top' | 'front' | 'side'
-  const [activeComponent, setActiveComponent] = useState(null);
+export function DronePage({ initialDroneId, onLaunchSimulation, onBackToDashboard }) {
+  const [selectedDroneId, setSelectedDroneId] = useState(
+    initialDroneId || DRONE_CATALOG[0].id
+  );
+  const [activeTab, setActiveTab] = useState('payload'); // 'overview' | 'payload' | 'sorties' | 'maintenance' | 'alerts'
+  const [stageMode, setStageMode] = useState('cutaway'); // 'cutaway' | 'video' | '3d' | 'thermal'
+  const [selectedModuleId, setSelectedModuleId] = useState(null);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [compareDroneId, setCompareDroneId] = useState(DRONE_CATALOG[1].id);
+  const [toast, setToast] = useState(null);
 
   const controlsRef = useRef();
 
+  useEffect(() => {
+    if (initialDroneId) setSelectedDroneId(initialDroneId);
+  }, [initialDroneId]);
+
   const currentDrone =
     DRONE_CATALOG.find((d) => d.id === selectedDroneId) || DRONE_CATALOG[0];
+  const currentMedia = DRONE_MEDIA[currentDrone.id] || DRONE_MEDIA.shahed_delta;
+  const modules = currentMedia.modules || [];
+
+  const activeModule =
+    modules.find((m) => m.id === selectedModuleId) || modules[0] || null;
+
+  useEffect(() => {
+    setSelectedModuleId(modules[0]?.id || null);
+  }, [selectedDroneId]);
 
   const compareDrone =
     DRONE_CATALOG.find((d) => d.id === compareDroneId) || DRONE_CATALOG[1];
 
-  // Filtered drones
-  const filteredDrones = DRONE_CATALOG.filter((d) => {
-    const matchesSearch =
-      d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.remoteRange.controlBands.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesClass = filterClass === 'all' || d.class.includes(filterClass);
-    return matchesSearch && matchesClass;
-  });
-
-  // Camera presets
-  const handleSetCamera = (preset) => {
-    setCameraPreset(preset);
-    if (!controlsRef.current) return;
-    setAutoRotate(false);
-
-    if (preset === 'top') {
-      controlsRef.current.object.position.set(0, 15, 0.01);
-    } else if (preset === 'front') {
-      controlsRef.current.object.position.set(0, 0, 14);
-    } else if (preset === 'side') {
-      controlsRef.current.object.position.set(14, 0, 0);
-    } else {
-      controlsRef.current.object.position.set(10, 8, 12);
-    }
-    controlsRef.current.target.set(0, 0, 0);
-    controlsRef.current.update();
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2800);
   };
 
-  // Play acoustic sound
   const handlePlayAcoustic = () => {
     playDroneAcousticPitch(currentDrone.specifications.motorAudioPitch, 2.0);
-    speakTacticalAlert(`Acoustic spectrum: ${currentDrone.specifications.acousticFrequency}`);
+    speakTacticalAlert(`Acoustic profile: ${currentDrone.specifications.acousticFrequency}`);
+    showToast(`Playing ${currentDrone.specifications.acousticFrequency}`);
   };
 
+  const priorityStyle = (p) => {
+    if (p === 'critical') {
+      return {
+        badge: 'bg-[#E5484D]/15 text-[#FF6B70] border-[#E5484D]/35',
+        cardBorder: 'border-[#E5484D]/60 bg-[#E5484D]/[0.07]',
+        bar: 'bg-[#E5484D]',
+        label: 'Critical',
+      };
+    }
+    if (p === 'high') {
+      return {
+        badge: 'bg-[#F5A623]/15 text-[#F5B841] border-[#F5A623]/35',
+        cardBorder: 'border-[#F5A623]/60 bg-[#F5A623]/[0.07]',
+        bar: 'bg-[#F5A623]',
+        label: 'High',
+      };
+    }
+    return {
+      badge: 'bg-white/[0.07] text-[#B6BCC6] border-white/[0.1]',
+      cardBorder: 'border-white/25 bg-white/[0.04]',
+      bar: 'bg-[#2ED47A]',
+      label: 'Normal',
+    };
+  };
+
+  const capPct = Math.min(
+    100,
+    Math.round(
+      (currentMedia.payloadCapacity.used / currentMedia.payloadCapacity.total) * 100
+    )
+  );
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 font-mono text-white">
-      {/* PAGE HEADER & TOP ACCENTS */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-7 py-5 space-y-5 animate-fade-in">
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl ops-glass-strong border border-[#C6F135]/40 text-xs text-white flex items-center gap-2 shadow-2xl animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-[#C6F135]" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* BREADCRUMB */}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#8C919B]">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onBackToDashboard?.()}
+            className="w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] flex items-center justify-center text-[#D8DCE3] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+          </button>
+          <button onClick={() => onBackToDashboard?.()} className="hover:text-white cursor-pointer">
+            Dashboard
+          </button>
+          <ChevronRight className="w-3.5 h-3.5 text-[#5D626D]" />
+          <span>Drone Fleet</span>
+          <ChevronRight className="w-3.5 h-3.5 text-[#5D626D]" />
+          <span className="text-white font-medium font-mono">{currentMedia.callsign}</span>
+        </div>
+
+        <button
+          onClick={() => setCompareModalOpen(true)}
+          className="h-8 px-3 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-[#D8DCE3] flex items-center gap-1.5 cursor-pointer"
+        >
+          <GitCompare className="w-3.5 h-3.5 text-[#C6F135]" />
+          <span>Compare Platforms</span>
+        </button>
+      </div>
+
+      {/* TITLE & ACTION BAR (Matches TX-9913-HX Header in video) */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#B30000]/15 border border-[#FF1A1A]/30 text-xs font-heading font-bold text-[#FF1A1A] mb-2 uppercase">
-            <Shield className="w-3.5 h-3.5" />
-            <span>Ministry of Defence • Technical Air Intelligence</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-heading font-semibold text-white tracking-tight">
+              {currentMedia.callsign}
+            </h1>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.09] text-[11px] font-medium text-[#D8DCE3]">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  currentMedia.status === 'active'
+                    ? 'bg-[#2ED47A]'
+                    : currentMedia.status === 'maintenance'
+                    ? 'bg-[#F5A623]'
+                    : currentMedia.status === 'offline'
+                    ? 'bg-[#E5484D]'
+                    : 'bg-[#56B4E9]'
+                }`}
+              />
+              {currentMedia.statusLabel}
+            </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-heading font-black text-white uppercase tracking-wider">
-            DRONE ARSENAL // UAS INTELLIGENCE
-          </h1>
-          <p className="text-sm text-gray-400 font-sans mt-1 max-w-3xl">
-            Technical blueprint and doctrinal analysis of asymmetric unmanned aerial systems (UAS),
-            remote datalink control ranges, flight aerodynamics, and countermeasure guidelines.
+          <p className="text-xs text-[#8C919B] mt-1">
+            {currentDrone.name} · {modules.length} subsystems · Max {currentDrone.specifications.maxSpeed} · Range {currentDrone.remoteRange.maxOperationalRange}
           </p>
         </div>
 
-        {/* TOP ACTION BUTTONS */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
-            onClick={() => setCompareModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-[#141414] hover:bg-[#1A1A1A] border border-white/15 hover:border-[#FF1A1A] text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer"
+            onClick={() => {
+              setActiveTab('maintenance');
+              showToast(`${currentMedia.callsign} opened in maintenance checklist`);
+            }}
+            className="h-9 px-3.5 rounded-xl bg-white/[0.045] hover:bg-white/[0.09] border border-white/[0.09] text-xs font-medium text-[#D8DCE3] flex items-center gap-1.5 cursor-pointer"
           >
-            <GitCompare className="w-4 h-4 text-[#FF1A1A]" />
-            <span>Compare 2 Drones</span>
+            <Wrench className="w-3.5 h-3.5" />
+            <span>Maintenance</span>
           </button>
-
-          {onLaunchSimulation && (
-            <button
-              onClick={onLaunchSimulation}
-              className="px-4 py-2 rounded-xl bg-[#B30000] hover:bg-[#FF1A1A] text-white font-bold text-xs flex items-center gap-2 shadow-red-glow transition-all cursor-pointer"
-            >
-              <Crosshair className="w-4 h-4" />
-              <span>Launch Simulator Drill</span>
-            </button>
-          )}
+          <button
+            onClick={() => showToast(`${currentMedia.callsign} placed on standby lock`)}
+            className="h-9 px-3.5 rounded-xl bg-white/[0.045] hover:bg-white/[0.09] border border-white/[0.09] text-xs font-medium text-[#D8DCE3] flex items-center gap-1.5 cursor-pointer"
+          >
+            <Power className="w-3.5 h-3.5" />
+            <span>Standby</span>
+          </button>
+          <button
+            onClick={() => onLaunchSimulation?.()}
+            className="h-9 px-4 rounded-xl ops-lime-btn text-xs flex items-center gap-1.5 cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Activate Sortie</span>
+          </button>
         </div>
       </div>
 
-      {/* FILTER & SEARCH BAR */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-[#121212] border border-white/10 shadow-lg">
-        {/* Search */}
-        <div className="relative flex-1 min-w-[240px]">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by drone model, frequency, or payload..."
-            className="w-full px-3.5 py-2 pl-9 rounded-lg bg-[#0A0A0A] border border-white/15 focus:border-[#FF1A1A] text-white text-xs outline-none"
-          />
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
-        </div>
-
-        {/* Class Filter */}
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { id: 'all', label: 'All Drones' },
-            { id: 'Fixed-Wing', label: 'Fixed-Wing' },
-            { id: 'Rotary-Wing', label: 'Multirotor' },
-            { id: 'Micro', label: 'Micro FPV' },
-            { id: 'Swarm', label: 'Swarm Decoys' },
-          ].map((cat) => (
+      {/* CLEAN UNDERLINED TABS */}
+      <div className="flex items-center gap-6 border-b border-white/[0.08] overflow-x-auto">
+        {[
+          { id: 'overview', label: 'Overview' },
+          { id: 'payload', label: 'Payload & Modules' },
+          { id: 'sorties', label: 'Sorties', count: 3 },
+          { id: 'maintenance', label: 'Maintenance', count: 2 },
+          { id: 'alerts', label: 'Countermeasures', count: 4 },
+        ].map((tab) => {
+          const isOn = activeTab === tab.id;
+          return (
             <button
-              key={cat.id}
-              onClick={() => setFilterClass(cat.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                filterClass === cat.id
-                  ? 'bg-[#B30000] text-white shadow-red-glow-sm'
-                  : 'bg-[#0A0A0A] border border-white/10 text-gray-400 hover:text-white'
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative pb-3 text-xs font-medium whitespace-nowrap flex items-center gap-1.5 transition-colors cursor-pointer ${
+                isOn ? 'text-white' : 'text-[#8C919B] hover:text-[#D8DCE3]'
               }`}
             >
-              {cat.label}
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span className="px-1.5 py-0.2 rounded-full bg-white/[0.07] text-[10px] font-mono text-[#8C919B]">
+                  {tab.count}
+                </span>
+              )}
+              {isOn && (
+                <span className="absolute left-0 right-0 bottom-0 h-[2px] rounded-full bg-[#C6F135]" />
+              )}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
-      {/* MAIN 2-COLUMN VIEWPORT: 3D STUDIO & COMPREHENSIVE INTELLIGENCE */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* LEFT 7 COLS: INTERACTIVE 3D VIEWER + BLUEPRINT OVERLAY + WORKING MECHANISMS */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* 3D VISUALIZATION CANVAS */}
-          <div className="relative w-full h-[450px] rounded-2xl overflow-hidden bg-[#070707] border border-white/15 shadow-2xl">
-            <Canvas>
-              <PerspectiveCamera makeDefault position={[10, 8, 12]} fov={42} />
-              <ambientLight intensity={viewMode === 'thermal' ? 0.2 : 0.65} />
-              <directionalLight
-                position={[15, 25, 15]}
-                intensity={viewMode === 'thermal' ? 0.3 : 1.3}
-                color={viewMode === 'thermal' ? '#FF3300' : '#FFFFFF'}
-              />
-              <pointLight
-                position={[0, 4, 0]}
-                intensity={1.8}
-                color={viewMode === 'thermal' ? '#FF1A1A' : '#444444'}
-              />
-
-              <Center>
-                <DroneModel
-                  modelType={currentDrone.modelType}
-                  threatCategory={currentDrone.threatCategory}
-                  isThermal={viewMode === 'thermal'}
-                  isWireframe={viewMode === 'wireframe'}
-                  scale={1.4}
-                />
-              </Center>
-
-              {/* Elevation Ground Grid & Elevation Rings */}
-              <gridHelper
-                args={[28, 14, viewMode === 'thermal' ? '#FF1A1A' : '#333333', '#141414']}
-                position={[0, -2.1, 0]}
-              />
-
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.08, 0]}>
-                <ringGeometry args={[8.5, 8.7, 48]} />
-                <meshBasicMaterial
-                  color={viewMode === 'thermal' ? '#FF1A1A' : '#444444'}
-                  transparent
-                  opacity={0.4}
-                />
-              </mesh>
-
-              <OrbitControls
-                ref={controlsRef}
-                autoRotate={autoRotate}
-                autoRotateSpeed={1.2}
-                enableZoom={true}
-                maxPolarAngle={Math.PI / 2.05}
-                minDistance={6}
-                maxDistance={35}
-              />
-            </Canvas>
-
-            {/* TOP OVERLAY BADGES */}
-            <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2 pointer-events-none">
-              <span
-                className={`px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${
-                  currentDrone.threatCategory === 'hostile'
-                    ? 'bg-red-950/80 text-[#FF1A1A] border border-[#FF1A1A]/40'
-                    : currentDrone.threatCategory === 'friendly'
-                    ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/40'
-                    : 'bg-sky-950/80 text-sky-400 border border-sky-500/40'
-                }`}
-              >
-                {currentDrone.threatLevel}
-              </span>
-
-              <span className="px-2.5 py-1 rounded-lg bg-black/70 border border-white/10 text-xs text-gray-300">
-                {currentDrone.class}
-              </span>
-            </div>
-
-            {/* VIEW MODE TOGGLES (Optical, LWIR Thermal, Wireframe) */}
-            <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/80 backdrop-blur-md p-1 rounded-xl border border-white/10">
-              <button
-                onClick={() => setViewMode('optical')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                  viewMode === 'optical'
-                    ? 'bg-[#B30000] text-white shadow-red-glow-sm'
-                    : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                Optical
-              </button>
-
-              <button
-                onClick={() => setViewMode('thermal')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                  viewMode === 'thermal'
-                    ? 'bg-red-900 text-[#FF1A1A] border border-[#FF1A1A]'
-                    : 'text-gray-400 hover:text-[#FF1A1A]'
-                }`}
-              >
-                <Flame className="w-3 h-3" />
-                <span>LWIR Thermal</span>
-              </button>
-
-              <button
-                onClick={() => setViewMode('wireframe')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                  viewMode === 'wireframe'
-                    ? 'bg-emerald-950 text-emerald-400 border border-emerald-500'
-                    : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                Wireframe
-              </button>
-            </div>
-
-            {/* CAMERA PRESET CONTROLS & AUTO-ROTATE */}
-            <div className="absolute bottom-3 left-3 flex items-center gap-1.5 bg-black/80 backdrop-blur-md p-1.5 rounded-xl border border-white/10 text-xs">
-              <span className="text-[10px] text-gray-400 px-1 font-bold">ANGLE:</span>
-              {['isometric', 'top', 'front', 'side'].map((p) => (
-                <button
-                  key={p}
-                  onClick={() => handleSetCamera(p)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase transition-all cursor-pointer ${
-                    cameraPreset === p
-                      ? 'bg-white/20 text-white border border-white/30'
-                      : 'text-gray-400 hover:text-white'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-
-              <div className="h-3 w-px bg-white/15 mx-1" />
-
-              <button
-                onClick={() => setAutoRotate(!autoRotate)}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                  autoRotate ? 'text-[#FF1A1A]' : 'text-gray-400'
-                }`}
-              >
-                <RotateCw className={`w-3 h-3 ${autoRotate ? 'animate-spin' : ''}`} />
-                <span>Rotate</span>
-              </button>
-            </div>
-
-            {/* ACOUSTIC MOTOR SIGNATURE BUTTON */}
-            <div className="absolute bottom-3 right-3">
-              <button
-                onClick={handlePlayAcoustic}
-                className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4 text-amber-400 animate-pulse" />
-                <span>Hear Motor Audio</span>
-              </button>
-            </div>
-          </div>
-
-          {/* COMPONENT BLUEPRINT CALLOUTS */}
-          <div className="p-5 rounded-2xl bg-[#121212] border border-white/10 space-y-3 shadow-xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[#FF1A1A]" />
-                <span className="font-heading text-xs font-bold text-white uppercase tracking-wider">
-                  Airframe Subsystems & Component Anatomy
-                </span>
-              </div>
-              <span className="text-[10px] text-gray-400">Click a component to inspect details</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {currentDrone.components?.map((comp, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => setActiveComponent(comp)}
-                  className={`p-3 rounded-xl border text-xs transition-all cursor-pointer ${
-                    activeComponent?.name === comp.name
-                      ? 'bg-[#B30000]/20 border-[#FF1A1A] text-white shadow-red-glow-sm'
-                      : 'bg-[#0A0A0A] border-white/5 hover:border-white/20 text-gray-300'
-                  }`}
-                >
-                  <div className="font-heading font-bold text-white flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF1A1A]" />
-                    <span>{comp.name}</span>
-                  </div>
-                  <div className="text-[11px] text-gray-400 font-sans mt-1">
-                    {comp.desc}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* COMPREHENSIVE WORKING OF THIS DRONE */}
-          <div className="p-6 rounded-2xl bg-[#121212] border border-white/10 space-y-6 shadow-xl">
-            <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-              <Wind className="w-5 h-5 text-[#FF1A1A]" />
-              <div>
-                <h3 className="font-heading text-sm font-bold text-white uppercase tracking-wider">
-                  Working Principles & Operational Mechanisms
-                </h3>
-                <p className="text-[11px] text-gray-400">
-                  How this drone achieves lift, autonomy, guidance, and weapons deployment
-                </p>
-              </div>
-            </div>
-
-            {/* Aerodynamics */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-[#FF1A1A] uppercase tracking-wider flex items-center gap-1.5">
-                <Navigation className="w-3.5 h-3.5" />
-                <span>1. Aerodynamics & Airframe Design</span>
-              </div>
-              <p className="text-xs text-gray-300 font-sans leading-relaxed pl-5">
-                {currentDrone.workingPrinciple.aerodynamics}
-              </p>
-            </div>
-
-            {/* Propulsion */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                <BatteryCharging className="w-3.5 h-3.5" />
-                <span>2. Propulsion & Powerplant Architecture</span>
-              </div>
-              <p className="text-xs text-gray-300 font-sans leading-relaxed pl-5">
-                {currentDrone.workingPrinciple.propulsion}
-              </p>
-            </div>
-
-            {/* Guidance & Autonomy */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
-                <Compass className="w-3.5 h-3.5" />
-                <span>3. Guidance, Navigation & Flight Controller Autonomy</span>
-              </div>
-              <p className="text-xs text-gray-300 font-sans leading-relaxed pl-5">
-                {currentDrone.workingPrinciple.guidance}
-              </p>
-            </div>
-
-            {/* Payload & Weaponization */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-red-400 uppercase tracking-wider flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5" />
-                <span>4. Payload & Tactical Weaponization</span>
-              </div>
-              <p className="text-xs text-gray-300 font-sans leading-relaxed pl-5">
-                {currentDrone.workingPrinciple.payload}
-              </p>
-            </div>
-
-            {/* Launch & Deployment */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                <ArrowUpRight className="w-3.5 h-3.5" />
-                <span>5. Launch & Deployment Profile</span>
-              </div>
-              <p className="text-xs text-gray-300 font-sans leading-relaxed pl-5">
-                {currentDrone.workingPrinciple.launchMethod}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT 5 COLS: REMOTE RANGE, SPECIFICATIONS SCORECARD, COUNTERMEASURES & ROSTER */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* DRONE IDENTITY HEADER CARD */}
-          <div className="p-5 rounded-2xl bg-[#121212] border border-white/10 shadow-xl space-y-3 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-[#B30000]/15 rounded-full blur-2xl pointer-events-none" />
-
-            <div className="text-xs text-gray-400 font-mono">
-              DESIGNATION: <strong className="text-white">{currentDrone.technicalDesignation}</strong>
-            </div>
-
-            <h2 className="text-xl sm:text-2xl font-heading font-black text-white uppercase leading-snug">
-              {currentDrone.name}
-            </h2>
-
-            <div className="text-xs text-[#FF1A1A] font-bold">
-              ROLE: {currentDrone.role}
-            </div>
-
-            <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between text-xs text-gray-400">
-              <span>STATUS: <strong className="text-emerald-400">{currentDrone.status}</strong></span>
-              <span>ORIGIN: <strong className="text-white">{currentDrone.origin}</strong></span>
-            </div>
-          </div>
-
-          {/* REMOTE RANGE & DATALINK SPECIFICATIONS BOX */}
-          <div className="p-5 rounded-2xl bg-[#121212] border border-white/10 space-y-4 shadow-xl">
-            <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-              <RadioTower className="w-4 h-4 text-[#FF1A1A]" />
-              <span className="font-heading text-xs font-bold text-white uppercase tracking-wider">
-                Remote Control Range & Telemetry Datalink
-              </span>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="p-3 rounded-xl bg-[#0A0A0A] border border-white/5 flex items-center justify-between">
-                <span className="text-gray-400">MAX FLIGHT RANGE:</span>
-                <span className="text-sm font-bold text-amber-400">
-                  {currentDrone.remoteRange.maxOperationalRange}
+      {/* MAIN 2-COLUMN CUTAWAY LAYOUT (Matches video 00:03-00:10) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* LEFT 8 COLS: AIRFRAME & PAYLOAD LAYOUT STAGE */}
+        <div className="lg:col-span-8 rounded-[22px] ops-card p-5 space-y-5">
+          {/* Card Header + Capacity Bar */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2 h-2 rounded-full bg-[#C6F135]" />
+                <h2 className="font-heading font-semibold text-base text-white">
+                  Airframe &amp; Payload Layout
+                </h2>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#C6F135]/12 border border-[#C6F135]/30 text-[10px] font-medium text-[#C6F135]">
+                  <ShieldCheck className="w-3 h-3" />
+                  Fully Mapped
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl bg-[#0A0A0A] border border-white/5 flex items-center justify-between">
-                <span className="text-gray-400">DATALINK CONTROL RANGE:</span>
-                <span className="text-sm font-bold text-white">
-                  {currentDrone.remoteRange.controlDatalinkRange}
-                </span>
+              {/* View Mode Switcher */}
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07] text-[11px]">
+                {[
+                  { id: 'cutaway', label: 'Cutaway', icon: ImageIcon },
+                  { id: 'video', label: 'Real Video', icon: Play },
+                  { id: '3d', label: '3D Model', icon: Box },
+                  { id: 'thermal', label: 'Thermal', icon: Flame },
+                ].map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => setStageMode(m.id)}
+                      className={`h-7 px-2.5 rounded-lg font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                        stageMode === m.id
+                          ? 'bg-[#F4F5F7] text-[#0B0C0E] font-semibold'
+                          : 'text-[#8C919B] hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-3 h-3" />
+                      <span className="hidden sm:inline">{m.label}</span>
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
-              <div className="p-3 rounded-xl bg-[#0A0A0A] border border-white/5 space-y-1">
-                <div className="text-gray-400 text-[10px] uppercase">RF CONTROL FREQUENCIES:</div>
-                <div className="text-emerald-400 font-bold">
-                  {currentDrone.remoteRange.controlBands}
+            {/* Dual Capacity Progress Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs tabular-nums">
+                  <span className="text-white font-semibold">
+                    {currentMedia.payloadCapacity.used}{' '}
+                    <span className="text-[#6D727D] font-normal">
+                      / {currentMedia.payloadCapacity.total} {currentMedia.payloadCapacity.unit}
+                    </span>
+                  </span>
+                  <span className="text-[#C6F135] font-mono text-[11px]">{capPct}%</span>
                 </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#0A0A0A] border border-white/5 space-y-1">
-                <div className="text-gray-400 text-[10px] uppercase">TELEMETRY & PROTOCOL:</div>
-                <div className="text-sky-300 font-sans text-xs">
-                  {currentDrone.remoteRange.telemetryProtocol}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#0A0A0A] border border-white/5 space-y-1">
-                <div className="text-gray-400 text-[10px] uppercase">LINE OF SIGHT (LOS / BLOS):</div>
-                <div className="text-gray-200 font-sans text-xs">
-                  {currentDrone.remoteRange.lineOfSight}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* TELEMETRY & FLIGHT PERFORMANCE SCORECARD */}
-          <div className="p-5 rounded-2xl bg-[#121212] border border-white/10 space-y-3 shadow-xl">
-            <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-              <Activity className="w-4 h-4 text-[#FF1A1A]" />
-              <span className="font-heading text-xs font-bold text-white uppercase tracking-wider">
-                Kinematics & Telemetry Specifications
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/5">
-                <div className="text-[10px] text-gray-400">MAX SPEED</div>
-                <div className="text-sm font-bold text-amber-400">{currentDrone.specifications.maxSpeed}</div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/5">
-                <div className="text-[10px] text-gray-400">CRUISE SPEED</div>
-                <div className="text-sm font-bold text-white">{currentDrone.specifications.cruiseSpeed}</div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/5">
-                <div className="text-[10px] text-gray-400">SERVICE CEILING</div>
-                <div className="text-sm font-bold text-sky-400">{currentDrone.specifications.serviceCeiling}</div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/5">
-                <div className="text-[10px] text-gray-400">FLIGHT ENDURANCE</div>
-                <div className="text-sm font-bold text-emerald-400">{currentDrone.specifications.endurance}</div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/5">
-                <div className="text-[10px] text-gray-400">RADAR CROSS (RCS)</div>
-                <div className="text-sm font-bold text-[#FF1A1A]">{currentDrone.specifications.rcs}</div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/5">
-                <div className="text-[10px] text-gray-400">WARHEAD / LOAD</div>
-                <div className="text-sm font-bold text-white">{currentDrone.specifications.warheadWeight}</div>
-              </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/5 col-span-2">
-                <div className="text-[10px] text-gray-400">ACOUSTIC FREQUENCY</div>
-                <div className="text-xs font-bold text-amber-300">{currentDrone.specifications.acousticFrequency}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* COUNTERMEASURES & DSSC DOCTRINE RECOMMENDATION */}
-          <div className="p-5 rounded-2xl bg-[#121212] border border-white/10 space-y-3 shadow-xl">
-            <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-              <Shield className="w-4 h-4 text-emerald-400" />
-              <span className="font-heading text-xs font-bold text-white uppercase tracking-wider">
-                DSSC Counter-UAS Defence Doctrine
-              </span>
-            </div>
-
-            <div className="space-y-2 text-xs font-sans">
-              <div className="p-3 rounded-lg bg-[#0A0A0A] border border-white/5 space-y-1">
-                <strong className="text-amber-400 font-mono block text-[11px] uppercase">
-                  OPTIMAL SOFT-KILL (ELECTRONIC WARFARE):
-                </strong>
-                <p className="text-gray-300 text-xs leading-relaxed">
-                  {currentDrone.countermeasures.softKill}
-                </p>
-              </div>
-
-              <div className="p-3 rounded-lg bg-[#0A0A0A] border border-white/5 space-y-1">
-                <strong className="text-[#FF1A1A] font-mono block text-[11px] uppercase">
-                  OPTIMAL HARD-KILL (DIRECTED ENERGY / KINETIC):
-                </strong>
-                <p className="text-gray-300 text-xs leading-relaxed">
-                  {currentDrone.countermeasures.hardKill}
-                </p>
-              </div>
-
-              <div className="p-3 rounded-lg bg-[#B30000]/10 border border-[#FF1A1A]/30 space-y-1">
-                <strong className="text-white font-mono block text-[11px] uppercase">
-                  COMMAND ROE ADVICE:
-                </strong>
-                <p className="text-gray-200 text-xs leading-relaxed">
-                  {currentDrone.countermeasures.doctrineAdvice}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* DRONE ROSTER SELECTOR LIST */}
-          <div className="p-5 rounded-2xl bg-[#121212] border border-white/10 space-y-3 shadow-xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <span className="font-heading text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <Crosshair className="w-4 h-4 text-[#FF1A1A]" />
-                <span>Select Drone to Inspect ({filteredDrones.length})</span>
-              </span>
-              <span className="text-[10px] text-gray-400 font-mono">DSSC Arsenal</span>
-            </div>
-
-            <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-              {filteredDrones.map((drone) => {
-                const isSelected = drone.id === selectedDroneId;
-                return (
+                <div className="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
                   <div
-                    key={drone.id}
-                    onClick={() => {
-                      setSelectedDroneId(drone.id);
-                      playSound('radar_ping');
-                    }}
-                    className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#B30000]/20 border-[#FF1A1A] shadow-red-glow-sm'
-                        : 'bg-[#0A0A0A] border-white/5 hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-heading text-xs font-bold text-white">
-                        {drone.name}
-                      </h4>
-                      <span
-                        className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase shrink-0 ${
-                          drone.threatCategory === 'hostile'
-                            ? 'bg-red-950/60 text-[#FF1A1A] border border-[#FF1A1A]/40'
-                            : drone.threatCategory === 'friendly'
-                            ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/40'
-                            : 'bg-sky-950/60 text-sky-400 border border-sky-500/40'
+                    className="h-full rounded-full bg-gradient-to-r from-[#8CB819] to-[#C6F135]"
+                    style={{ width: `${capPct}%` }}
+                  />
+                </div>
+                <div className="text-[10px] text-[#6D727D]">{currentMedia.payloadCapacity.label}</div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs tabular-nums">
+                  <span className="text-white font-semibold">
+                    {currentDrone.specifications.endurance}
+                  </span>
+                  <span className="text-[#F5A623] font-mono text-[11px]">
+                    {currentDrone.specifications.serviceCeiling.split(' ')[0]} m
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                  <div className="h-full rounded-full bg-gradient-to-r from-[#B86E10] to-[#F5A623] w-[82%]" />
+                </div>
+                <div className="text-[10px] text-[#6D727D]">
+                  Endurance · Service ceiling ({currentDrone.specifications.rcs.split(' ')[0]} m² RCS)
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* INTERACTIVE DRONE VISUAL STAGE */}
+          <div className="relative rounded-2xl overflow-hidden bg-[#0B0C0E] border border-white/[0.08] h-[390px] sm:h-[440px]">
+            {(stageMode === 'cutaway' || stageMode === 'thermal') && (
+              <>
+                <img
+                  src={currentMedia.image}
+                  onError={(e) => {
+                    e.currentTarget.src = currentMedia.fallbackImage;
+                  }}
+                  alt={currentDrone.name}
+                  className={`w-full h-full object-cover transition-all duration-500 ${
+                    stageMode === 'thermal'
+                      ? 'grayscale contrast-150 brightness-110 sepia hue-rotate-[-30deg] saturate-[3.5]'
+                      : ''
+                  }`}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0B0C0E]/92 via-[#0B0C0E]/20 to-[#0B0C0E]/35" />
+
+                {/* Interactive Floating Module Slots Overlay (Haulix Cargo Blocks!) */}
+                <div className="absolute inset-x-4 bottom-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {modules.slice(0, 6).map((mod) => {
+                    const isSelected = activeModule?.id === mod.id;
+                    const st = priorityStyle(mod.priority);
+                    return (
+                      <button
+                        key={mod.id}
+                        onClick={() => {
+                          setSelectedModuleId(mod.id);
+                          playSound('radar_ping');
+                        }}
+                        className={`text-left p-2.5 rounded-xl backdrop-blur-md border transition-all cursor-pointer ${
+                          isSelected
+                            ? `${st.cardBorder} ring-1 ring-white/25 scale-[1.02]`
+                            : 'bg-[#0E1014]/75 border-white/[0.1] hover:border-white/25'
                         }`}
                       >
-                        {drone.threatCategory}
-                      </span>
-                    </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-semibold text-white">
+                            {mod.id}
+                          </span>
+                          <span className="text-[9px] font-mono text-[#6D727D]">
+                            BAY {mod.bay}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-[#A3A8B3] truncate mt-0.5">
+                          {mod.name}
+                        </div>
+                        <div className="flex items-center justify-between mt-2">
+                          <span className={`px-1.5 py-0.5 rounded border text-[9px] font-medium ${st.badge}`}>
+                            {st.label}
+                          </span>
+                          <span className="text-[9px] font-mono text-[#8C919B]">
+                            {mod.weight}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
 
-                    <div className="text-[11px] text-gray-400 font-sans mt-1 line-clamp-1">
-                      {drone.role}
-                    </div>
+            {stageMode === 'video' && (
+              <>
+                <video
+                  key={currentMedia.video}
+                  src={currentMedia.video}
+                  poster={currentMedia.image}
+                  autoPlay
+                  loop
+                  muted
+                  controls
+                  playsInline
+                  className="w-full h-full object-cover"
+                />
+              </>
+            )}
 
-                    <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                      <span>Range: <strong className="text-amber-400">{drone.remoteRange.maxOperationalRange.split(' ')[0]} km</strong></span>
-                      <span>Speed: <strong className="text-white">{drone.specifications.maxSpeed.split(' ')[0]} km/h</strong></span>
-                      <span className="text-[#FF1A1A] font-bold flex items-center gap-0.5">
-                        <span>Inspect</span>
-                        <ChevronRight className="w-3 h-3" />
-                      </span>
+            {stageMode === '3d' && (
+              <Canvas>
+                <PerspectiveCamera makeDefault position={[10, 7, 11]} fov={40} />
+                <ambientLight intensity={0.65} />
+                <directionalLight position={[15, 25, 15]} intensity={1.3} />
+                <pointLight position={[-10, 5, -10]} intensity={0.6} color="#C6F135" />
+                <Center>
+                  <DroneModel
+                    modelType={currentDrone.modelType}
+                    threatCategory={currentDrone.threatCategory}
+                    scale={1.35}
+                  />
+                </Center>
+                <gridHelper args={[26, 14, '#C6F135', '#1C1F26']} position={[0, -2.1, 0]} />
+                <OrbitControls
+                  ref={controlsRef}
+                  autoRotate
+                  autoRotateSpeed={1.1}
+                  enableZoom
+                  maxPolarAngle={Math.PI / 2.05}
+                />
+              </Canvas>
+            )}
+
+            {/* Top Left Label Badge inside Stage */}
+            <div className="absolute top-3 left-3 flex items-center gap-2 pointer-events-none">
+              <span className="px-2.5 py-1 rounded-full bg-[#0B0C0E]/80 backdrop-blur-md border border-white/10 text-[10px] font-mono text-white">
+                {stageMode === 'video'
+                  ? 'HD AERIAL CAPTURE'
+                  : stageMode === 'thermal'
+                  ? 'LWIR THERMAL SIGNATURE'
+                  : stageMode === '3d'
+                  ? 'INTERACTIVE 3D MESH'
+                  : 'REAL AIRFRAME PHOTO'}
+              </span>
+            </div>
+
+            {/* Audio Button inside Stage */}
+            <button
+              onClick={handlePlayAcoustic}
+              className="absolute top-3 right-3 h-7 px-2.5 rounded-full bg-[#0B0C0E]/80 hover:bg-[#C6F135] hover:text-[#0B0C0E] backdrop-blur-md border border-white/10 text-[10px] font-medium text-[#F4F5F7] flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Volume2 className="w-3 h-3" />
+              <span>Motor Audio ({currentDrone.specifications.motorAudioPitch} Hz)</span>
+            </button>
+          </div>
+
+          {/* Dynamic Tab Content Underneath Stage */}
+          {activeTab === 'overview' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {[
+                { label: 'Aerodynamics', text: currentDrone.workingPrinciple.aerodynamics },
+                { label: 'Propulsion', text: currentDrone.workingPrinciple.propulsion },
+                { label: 'Guidance & Autonomy', text: currentDrone.workingPrinciple.guidance },
+                { label: 'Launch Method', text: currentDrone.workingPrinciple.launchMethod },
+              ].map((item) => (
+                <div key={item.label} className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                  <div className="text-[11px] font-semibold text-[#C6F135] mb-1">{item.label}</div>
+                  <p className="text-xs text-[#B6BCC6] leading-relaxed">{item.text}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'alerts' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="p-4 rounded-xl bg-[#F5A623]/[0.07] border border-[#F5A623]/25">
+                <div className="text-[11px] font-semibold text-[#F5B841] uppercase tracking-wider mb-1">
+                  Soft-Kill (Electronic Warfare)
+                </div>
+                <p className="text-xs text-[#D8DCE3] leading-relaxed">{currentDrone.countermeasures.softKill}</p>
+              </div>
+              <div className="p-4 rounded-xl bg-[#E5484D]/[0.07] border border-[#E5484D]/25">
+                <div className="text-[11px] font-semibold text-[#FF6B70] uppercase tracking-wider mb-1">
+                  Hard-Kill (Kinetic / Laser)
+                </div>
+                <p className="text-xs text-[#D8DCE3] leading-relaxed">{currentDrone.countermeasures.hardKill}</p>
+              </div>
+              <div className="sm:col-span-2 p-4 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+                <div className="text-[11px] font-semibold text-white uppercase tracking-wider mb-1">
+                  DSSC Rules of Engagement Doctrine
+                </div>
+                <p className="text-xs text-[#B6BCC6] leading-relaxed">{currentDrone.countermeasures.doctrineAdvice}</p>
+              </div>
+            </div>
+          )}
+
+          {(activeTab === 'payload' || activeTab === 'sorties' || activeTab === 'maintenance') && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+              {[
+                { label: 'Control Range', val: currentDrone.remoteRange.controlDatalinkRange.split('(')[0].trim() },
+                { label: 'RF Bands', val: currentDrone.remoteRange.controlBands.split('|')[0].trim().slice(0, 26) },
+                { label: 'Cruise Speed', val: currentDrone.specifications.cruiseSpeed.split(' ')[0] + ' km/h' },
+                { label: 'Acoustic Peak', val: `${currentDrone.specifications.motorAudioPitch} Hz` },
+              ].map((stat) => (
+                <div key={stat.label} className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                  <div className="text-[10px] text-[#6D727D]">{stat.label}</div>
+                  <div className="text-xs font-mono font-semibold text-white mt-1 truncate">{stat.val}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT 4 COLS: STACKED EXPANDABLE PACKAGES / PAYLOADS PANEL */}
+        <div className="lg:col-span-4 rounded-[22px] ops-card p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-heading font-semibold text-base text-white">
+                Payloads &amp; Subsystems
+              </h2>
+              <p className="text-[11px] text-[#8C919B] mt-0.5 tabular-nums">
+                Total: {modules.length}/{modules.length} modules · {currentMedia.payloadCapacity.used} {currentMedia.payloadCapacity.unit}
+              </p>
+            </div>
+            <button
+              onClick={() => setStageMode((m) => (m === '3d' ? 'cutaway' : '3d'))}
+              className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] flex items-center justify-center text-[#8C919B] hover:text-white cursor-pointer"
+              title="Toggle 3D / Photo view"
+            >
+              <Box className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
+            {modules.map((mod) => {
+              const isOpen = activeModule?.id === mod.id;
+              const st = priorityStyle(mod.priority);
+              return (
+                <div
+                  key={mod.id}
+                  onClick={() => {
+                    setSelectedModuleId(mod.id);
+                    playSound('radar_ping');
+                  }}
+                  className={`rounded-2xl border p-3.5 transition-all cursor-pointer ${
+                    isOpen
+                      ? 'bg-[#191B20] border-white/[0.16] shadow-xl'
+                      : 'bg-white/[0.025] border-white/[0.07] hover:border-white/[0.14]'
+                  }`}
+                >
+                  {/* Card Top */}
+                  <div className="flex items-start gap-3">
+                    <div className="w-11 h-11 rounded-xl bg-[#0B0C0E] border border-white/[0.08] overflow-hidden shrink-0">
+                      <img
+                        src={currentMedia.image}
+                        onError={(e) => {
+                          e.currentTarget.src = currentMedia.fallbackImage;
+                        }}
+                        alt={mod.name}
+                        className="w-full h-full object-cover opacity-85"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-semibold text-white">
+                          {mod.id}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-medium ${st.badge}`}>
+                          {st.label}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#D8DCE3] mt-0.5 truncate">{mod.name}</div>
+                      <div className="text-[10px] text-[#6D727D] mt-1 font-mono">
+                        {mod.weight} · {mod.power} · Bay {mod.bay}
+                      </div>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+
+                  {/* Expanded Detail Section (Matches video 00:06!) */}
+                  {isOpen && (
+                    <div className="mt-3.5 pt-3.5 border-t border-white/[0.08] space-y-3 animate-fade-in">
+                      <div className="grid grid-cols-2 gap-3 text-[11px]">
+                        <div>
+                          <div className="text-[#6D727D] text-[10px]">Mounting Origin</div>
+                          <div className="text-white font-medium mt-0.5">{mod.origin}</div>
+                        </div>
+                        <div>
+                          <div className="text-[#6D727D] text-[10px]">Bay Slot</div>
+                          <div className="text-white font-mono font-medium mt-0.5">#{mod.bay}</div>
+                        </div>
+                        <div>
+                          <div className="text-[#6D727D] text-[10px]">Primary Role</div>
+                          <div className="text-white font-medium mt-0.5">{mod.role}</div>
+                        </div>
+                        <div>
+                          <div className="text-[#6D727D] text-[10px]">Risk Score</div>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className="text-white font-mono font-semibold tabular-nums">
+                              {mod.riskScore}%
+                            </span>
+                            <span className="text-[10px] text-[#8C919B]">{mod.riskLabel}</span>
+                          </div>
+                          <div className="w-full h-1 rounded-full bg-white/10 mt-1 overflow-hidden">
+                            <div className={`h-full rounded-full ${st.bar}`} style={{ width: `${mod.riskScore}%` }} />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] text-[11px] text-[#B6BCC6] flex items-start gap-2">
+                        <AlertTriangle className="w-3.5 h-3.5 text-[#F5A623] shrink-0 mt-0.5" />
+                        <span>{mod.note}</span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setStageMode('video');
+                          }}
+                          className="h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.09] text-[11px] font-medium text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Play className="w-3 h-3" />
+                          <span>View Feed</span>
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onLaunchSimulation?.();
+                          }}
+                          className="h-8 rounded-xl ops-lime-btn text-[11px] flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Crosshair className="w-3 h-3" />
+                          <span>Engage in Sim</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* SIDE-BY-SIDE DRONE COMPARISON MODAL */}
+      {/* BOTTOM FLEET SWITCHER CAROUSEL (Real Drone Photos) */}
+      <div className="space-y-3 pt-2">
+        <div className="flex items-center justify-between">
+          <h3 className="font-heading font-semibold text-sm text-white">
+            All Fleet Platforms ({DRONE_CATALOG.length})
+          </h3>
+          <span className="text-[11px] text-[#6D727D] font-mono">Click any unit to inspect</span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          {DRONE_CATALOG.map((drone) => {
+            const media = DRONE_MEDIA[drone.id] || DRONE_MEDIA.shahed_delta;
+            const isSelected = drone.id === selectedDroneId;
+            return (
+              <button
+                key={drone.id}
+                onClick={() => {
+                  setSelectedDroneId(drone.id);
+                  playSound('radar_ping');
+                }}
+                className={`rounded-2xl overflow-hidden text-left border transition-all cursor-pointer group ${
+                  isSelected
+                    ? 'border-[#C6F135] bg-[#16191D] shadow-lime-glow-sm'
+                    : 'border-white/[0.07] bg-[#14161A] hover:border-white/25'
+                }`}
+              >
+                <div className="aspect-[16/10] bg-[#0B0C0E] overflow-hidden relative">
+                  <img
+                    src={media.image}
+                    onError={(e) => {
+                      e.currentTarget.src = media.fallbackImage;
+                    }}
+                    alt={media.shortName}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <div className="p-2.5">
+                  <div className={`text-[10px] font-mono font-semibold truncate ${isSelected ? 'text-[#C6F135]' : 'text-white'}`}>
+                    {media.callsign}
+                  </div>
+                  <div className="text-[10px] text-[#8C919B] truncate">{media.shortName}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* COMPARE MODAL */}
       {compareModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md font-mono">
-          <div className="relative w-full max-w-4xl rounded-2xl bg-[#0F0F0F] border border-white/20 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="px-6 py-4 bg-[#141414] border-b border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <GitCompare className="w-5 h-5 text-[#FF1A1A]" />
-                <h3 className="font-heading text-sm font-bold text-white uppercase tracking-wider">
-                  Technical Side-by-Side Drone Comparison
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-4xl rounded-[24px] ops-glass-strong overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <GitCompare className="w-[18px] h-[18px] text-[#C6F135]" />
+                <h3 className="font-heading text-sm font-semibold text-white">
+                  Side-by-Side Platform Comparison
                 </h3>
               </div>
               <button
                 onClick={() => setCompareModalOpen(false)}
-                className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[#D8DCE3] flex items-center justify-center cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
-              {/* SELECTORS */}
+            <div className="p-6 overflow-y-auto space-y-5 text-xs">
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">
-                    PRIMARY DRONE PLATFORM
-                  </label>
-                  <select
-                    value={selectedDroneId}
-                    onChange={(e) => setSelectedDroneId(e.target.value)}
-                    className="w-full p-2.5 rounded-lg bg-[#141414] border border-white/15 text-white font-bold outline-none cursor-pointer"
-                  >
-                    {DRONE_CATALOG.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[10px] text-gray-400 uppercase font-bold block mb-1">
-                    COMPARISON DRONE PLATFORM
-                  </label>
-                  <select
-                    value={compareDroneId}
-                    onChange={(e) => setCompareDroneId(e.target.value)}
-                    className="w-full p-2.5 rounded-lg bg-[#141414] border border-white/15 text-white font-bold outline-none cursor-pointer"
-                  >
-                    {DRONE_CATALOG.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <select
+                  value={selectedDroneId}
+                  onChange={(e) => setSelectedDroneId(e.target.value)}
+                  className="p-2.5 rounded-xl bg-[#0E1014] border border-white/[0.1] text-white outline-none"
+                >
+                  {DRONE_CATALOG.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={compareDroneId}
+                  onChange={(e) => setCompareDroneId(e.target.value)}
+                  className="p-2.5 rounded-xl bg-[#0E1014] border border-white/[0.1] text-white outline-none"
+                >
+                  {DRONE_CATALOG.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              {/* COMPARISON SPEC TABLE */}
-              <div className="rounded-xl border border-white/10 overflow-hidden">
-                <table className="w-full text-left font-mono">
-                  <thead className="bg-[#181818] border-b border-white/10 text-[11px] text-gray-400">
+              <div className="grid grid-cols-2 gap-4">
+                <img
+                  src={(DRONE_MEDIA[currentDrone.id] || DRONE_MEDIA.shahed_delta).image}
+                  className="w-full h-40 object-cover rounded-2xl border border-white/[0.08]"
+                  alt={currentDrone.name}
+                />
+                <img
+                  src={(DRONE_MEDIA[compareDrone.id] || DRONE_MEDIA.matrice_quad).image}
+                  className="w-full h-40 object-cover rounded-2xl border border-white/[0.08]"
+                  alt={compareDrone.name}
+                />
+              </div>
+
+              <div className="rounded-2xl border border-white/[0.08] overflow-hidden">
+                <table className="w-full text-left">
+                  <thead className="bg-white/[0.03] text-[11px] text-[#8C919B]">
                     <tr>
-                      <th className="p-3">Specification Parameter</th>
-                      <th className="p-3 text-white">{currentDrone.name}</th>
-                      <th className="p-3 text-amber-400">{compareDrone.name}</th>
+                      <th className="p-3 font-medium">Parameter</th>
+                      <th className="p-3 font-medium text-[#C6F135]">{currentDrone.name.split('(')[0]}</th>
+                      <th className="p-3 font-medium text-white">{compareDrone.name.split('(')[0]}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5 font-sans">
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Threat Class</td>
-                      <td className="p-3 font-bold text-white">{currentDrone.class}</td>
-                      <td className="p-3 font-bold text-amber-300">{compareDrone.class}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Remote Operational Range</td>
-                      <td className="p-3 font-bold text-emerald-400">{currentDrone.remoteRange.maxOperationalRange}</td>
-                      <td className="p-3 font-bold text-emerald-400">{compareDrone.remoteRange.maxOperationalRange}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Control Datalink Range</td>
-                      <td className="p-3">{currentDrone.remoteRange.controlDatalinkRange}</td>
-                      <td className="p-3">{compareDrone.remoteRange.controlDatalinkRange}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">RF Control Frequency Bands</td>
-                      <td className="p-3 text-sky-400 font-mono text-[11px]">{currentDrone.remoteRange.controlBands}</td>
-                      <td className="p-3 text-sky-400 font-mono text-[11px]">{compareDrone.remoteRange.controlBands}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Max Flight Speed</td>
-                      <td className="p-3 font-bold">{currentDrone.specifications.maxSpeed}</td>
-                      <td className="p-3 font-bold">{compareDrone.specifications.maxSpeed}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Service Ceiling</td>
-                      <td className="p-3">{currentDrone.specifications.serviceCeiling}</td>
-                      <td className="p-3">{compareDrone.specifications.serviceCeiling}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Flight Endurance</td>
-                      <td className="p-3 text-amber-400 font-bold">{currentDrone.specifications.endurance}</td>
-                      <td className="p-3 text-amber-400 font-bold">{compareDrone.specifications.endurance}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Radar Cross Section (RCS)</td>
-                      <td className="p-3 text-[#FF1A1A] font-bold">{currentDrone.specifications.rcs}</td>
-                      <td className="p-3 text-[#FF1A1A] font-bold">{compareDrone.specifications.rcs}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Warhead / Drop Load</td>
-                      <td className="p-3">{currentDrone.specifications.warheadWeight}</td>
-                      <td className="p-3">{compareDrone.specifications.warheadWeight}</td>
-                    </tr>
-                    <tr>
-                      <td className="p-3 font-mono text-gray-400">Optimal Defence Soft-Kill</td>
-                      <td className="p-3 text-gray-300 text-xs">{currentDrone.countermeasures.softKill}</td>
-                      <td className="p-3 text-gray-300 text-xs">{compareDrone.countermeasures.softKill}</td>
-                    </tr>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {[
+                      ['Class', currentDrone.class, compareDrone.class],
+                      ['Max Range', currentDrone.remoteRange.maxOperationalRange, compareDrone.remoteRange.maxOperationalRange],
+                      ['Max Speed', currentDrone.specifications.maxSpeed, compareDrone.specifications.maxSpeed],
+                      ['Endurance', currentDrone.specifications.endurance, compareDrone.specifications.endurance],
+                      ['Service Ceiling', currentDrone.specifications.serviceCeiling, compareDrone.specifications.serviceCeiling],
+                      ['RCS', currentDrone.specifications.rcs, compareDrone.specifications.rcs],
+                      ['Payload', currentDrone.specifications.warheadWeight, compareDrone.specifications.warheadWeight],
+                    ].map(([k, v1, v2]) => (
+                      <tr key={k}>
+                        <td className="p-3 text-[#8C919B]">{k}</td>
+                        <td className="p-3 text-white font-mono">{v1}</td>
+                        <td className="p-3 text-[#D8DCE3] font-mono">{v2}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

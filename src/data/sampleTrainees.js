@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Sample Trainees Roster
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * 10 Pre-filled military officer profiles across Army, Air Force, and Navy
  */

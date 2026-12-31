@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Officer Command & Operations Dashboard
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Premier entry point upon military authentication. Presents active officer readiness
  * metrics, active airspace threat advisory, recent sorties log, and direct gateways

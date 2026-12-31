@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Tactical Officer Authentication Modal
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Military clearance authentication gateway featuring fast officer profile
  * selection and secure Service Number / Security PIN verification.

@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Dedicated Military Officer Login Page
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Official authentication gateway for defense personnel, sentries, and DSSC evaluators.
  * Supports Military Service Number / PIN credentials, 1-Click Officer Roster, and Cadet Express Access.

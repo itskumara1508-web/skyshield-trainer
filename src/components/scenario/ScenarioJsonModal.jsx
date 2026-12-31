@@ -1,13 +1,8 @@
 import React, { useState } from 'react';
 import { X, Copy, Check, Download, Upload, AlertCircle, FileCode } from 'lucide-react';
 
-/**
- * ScenarioJsonModal
- * Import & Export Tactical Scenarios as JSON Data Exchange
- * SIH26247 DSSC / MoD Counter-Drone Simulation Platform
- */
 export function ScenarioJsonModal({ scenario, onImportScenario, onClose }) {
-  const [activeTab, setActiveTab] = useState('export'); // 'export' | 'import'
+  const [activeTab, setActiveTab] = useState('export');
   const [jsonInput, setJsonInput] = useState('');
   const [importError, setImportError] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -35,24 +30,16 @@ export function ScenarioJsonModal({ scenario, onImportScenario, onClose }) {
     setImportError(null);
     try {
       const parsed = JSON.parse(jsonInput);
-      if (!parsed.name && !parsed.id) {
-        throw new Error('Invalid scenario format: missing scenario name or id.');
-      }
-      if (!parsed.contacts && !parsed.threats) {
-        throw new Error('Invalid scenario format: scenario must contain contacts or threats array.');
-      }
-
-      // Normalize imported scenario
-      const normalized = {
+      if (!parsed.name && !parsed.id) throw new Error('Missing scenario name or id.');
+      if (!parsed.contacts && !parsed.threats) throw new Error('Scenario must contain contacts or threats array.');
+      onImportScenario({
         ...parsed,
         id: parsed.id || `scn-imported-${Date.now()}`,
         seed: parsed.seed || `IMPORT-${Math.floor(1000 + Math.random() * 9000)}`,
         environment: parsed.environment || { timeOfDay: 'day', weather: 'clear', terrain: 'urban' },
         sensorState: parsed.sensorState || { mode: 'full', radarHealth: 1.0, eoirHealth: 1.0, jammerActive: false },
         contacts: parsed.contacts || parsed.threats || [],
-      };
-
-      onImportScenario(normalized);
+      });
       onClose();
     } catch (err) {
       setImportError(err.message);
@@ -63,118 +50,97 @@ export function ScenarioJsonModal({ scenario, onImportScenario, onClose }) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (event) => {
-      setJsonInput(event.target?.result || '');
-    };
+    reader.onload = (event) => setJsonInput(event.target?.result || '');
     reader.readAsText(file);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-      <div className="bg-[#121212] border border-white/15 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Header with Tab switcher */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#0A0A0A]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      <div className="ops-glass-strong rounded-[24px] w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden border border-white/15">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08]">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#B30000]/20 border border-[#FF1A1A]/40 flex items-center justify-center text-[#FF1A1A]">
+            <div className="w-8 h-8 rounded-xl bg-[#C6F135]/15 border border-[#C6F135]/35 flex items-center justify-center text-[#C6F135]">
               <FileCode className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-[10px] font-mono text-gray-400 uppercase tracking-wider block">
-                Scenario Interoperability
-              </span>
-              <h3 className="font-heading text-sm font-bold text-white uppercase">
-                JSON Data Exchange
-              </h3>
+              <span className="text-[10px] font-mono text-[#8C919B] uppercase block">Interoperability</span>
+              <h3 className="font-heading text-sm font-semibold text-white">Scenario JSON Exchange</h3>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center bg-[#121212] border border-white/10 rounded-lg p-0.5 text-xs font-mono">
-              <button
-                onClick={() => setActiveTab('export')}
-                className={`px-3 py-1 rounded-md transition-colors ${
-                  activeTab === 'export' ? 'bg-[#B30000] text-white font-bold' : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                Export JSON
-              </button>
-              <button
-                onClick={() => setActiveTab('import')}
-                className={`px-3 py-1 rounded-md transition-colors ${
-                  activeTab === 'import' ? 'bg-[#B30000] text-white font-bold' : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                Import JSON
-              </button>
+            <div className="flex items-center bg-white/[0.04] border border-white/[0.08] rounded-xl p-0.5 text-xs">
+              {['export', 'import'].map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setActiveTab(t)}
+                  className={`px-3 py-1 rounded-lg capitalize cursor-pointer ${
+                    activeTab === t ? 'bg-[#F4F5F7] text-[#0B0C0E] font-semibold' : 'text-[#8C919B] hover:text-white'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
             </div>
-
-            <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white">
-              <X className="w-5 h-5" />
+            <button onClick={onClose} className="w-8 h-8 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-[#D8DCE3] flex items-center justify-center cursor-pointer">
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Content */}
-        <div className="p-6 overflow-y-auto flex-1 font-mono text-xs text-gray-300">
+        <div className="p-6 overflow-y-auto flex-1 font-mono text-xs">
           {activeTab === 'export' ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-gray-400">Current Scenario JSON Payload:</span>
+                <span className="text-[#8C919B]">JSON Payload</span>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleCopy}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#0A0A0A] border border-white/10 hover:border-[#FF1A1A] text-white"
+                    className="h-8 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-white flex items-center gap-1.5 cursor-pointer"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? <Check className="w-3.5 h-3.5 text-[#2ED47A]" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copied ? 'Copied' : 'Copy'}</span>
                   </button>
                   <button
                     onClick={handleDownload}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#B30000]/20 hover:bg-[#B30000]/30 border border-[#FF1A1A]/40 text-[#FF1A1A] font-bold"
+                    className="h-8 px-3 rounded-xl ops-lime-btn flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Download .JSON</span>
+                    <span>Download</span>
                   </button>
                 </div>
               </div>
-
               <textarea
                 readOnly
                 value={scenarioJsonString}
-                className="w-full h-80 bg-[#070b0e] border border-white/10 rounded-xl p-3 font-mono text-[11px] text-gray-300 leading-relaxed resize-none focus:outline-none focus:border-[#FF1A1A]"
+                className="w-full h-72 bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-3 text-[11px] text-[#D8DCE3] resize-none outline-none"
               />
             </div>
           ) : (
             <form onSubmit={handleImportSubmit} className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-gray-400">Paste Scenario JSON or upload file:</span>
-                <label className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#0A0A0A] border border-white/10 hover:border-[#FF1A1A] text-white cursor-pointer">
-                  <Upload className="w-3.5 h-3.5 text-[#FF1A1A]" />
-                  <span>Upload .json File</span>
+                <span className="text-[#8C919B]">Paste JSON or upload file</span>
+                <label className="h-8 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-white flex items-center gap-1.5 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-[#C6F135]" />
+                  <span>Upload .json</span>
                   <input type="file" accept=".json" onChange={handleFileUpload} className="hidden" />
                 </label>
               </div>
-
               {importError && (
-                <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/40 text-red-400 flex items-center gap-2">
+                <div className="p-3 rounded-xl bg-[#E5484D]/15 border border-[#E5484D]/35 text-[#FF6B70] flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{importError}</span>
                 </div>
               )}
-
               <textarea
-                placeholder='Paste scenario JSON here: { "name": "...", "contacts": [...] }'
+                placeholder='{ "name": "...", "contacts": [...] }'
                 value={jsonInput}
                 onChange={(e) => setJsonInput(e.target.value)}
-                className="w-full h-72 bg-[#070b0e] border border-white/10 rounded-xl p-3 font-mono text-[11px] text-gray-200 leading-relaxed resize-none focus:outline-none focus:border-[#FF1A1A]"
+                className="w-full h-64 bg-[#0B0C0E] border border-white/[0.08] focus:border-[#C6F135]/50 rounded-xl p-3 text-[11px] text-white resize-none outline-none"
                 required
               />
-
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-[#B30000] hover:bg-[#FF1A1A] text-white font-heading font-bold text-xs uppercase tracking-wider transition-colors shadow-red-glow"
-              >
-                Validate & Load Imported Scenario
+              <button type="submit" className="w-full h-10 rounded-xl ops-lime-btn text-xs cursor-pointer">
+                Validate &amp; Load Scenario
               </button>
             </form>
           )}

@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Core Tactical Simulator Context
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Provides unified state for 3D physics, real-time sensor processing,
  * operator decision trees, and counter-UAS engagements.

@@ -1,6 +1,5 @@
 # SkyShield Trainer
 ### AI-Enabled Drone & Counter-Drone Threat Simulation Platform
-**Smart India Hackathon 2026** | **Problem Statement ID: SIH26247**  
 **Organization:** Ministry of Defence (MoD), Defence Services Staff College (DSSC)  
 **Category:** Software | **Theme:** Robotics and Drones
 

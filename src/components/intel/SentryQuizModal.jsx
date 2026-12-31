@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Sentry Rapid Drone Recognition & IFF Flashcard Drill
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Timed rapid target acquisition drill for air sentries at forward operating bases.
  * Tests visual silhouette, acoustic pitch recognition, and rules of engagement (ROE).

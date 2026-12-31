@@ -1,33 +1,31 @@
+/**
+ * SkyShield Ops - Redesigned Mission Scenario Studio
+ * Fresh Haulix-inspired layout:
+ *   - Compact header with segmented pill tabs + top-right Lime Launch CTA
+ *   - Real-photo scenario card strip (Doctrines) for instant visual selection
+ *   - Asymmetric Command Desk: Live PPI Ingress Radar / Editor (Left) + Mission Dossier Card (Right)
+ */
+
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Play,
   Sparkles,
   Copy,
   Check,
-  Radio,
-  Shield,
-  Cloud,
-  Sun,
-  MapPin,
   Sliders,
   RefreshCw,
-  AlertCircle,
-  Plus,
   Trash2,
   FileText,
   FileCode,
-  Download,
-  Upload,
-  Compass,
-  Crosshair,
-  Target,
-  AlertTriangle,
-  Wind,
+  MapPin,
+  Search,
+  ShieldCheck,
   Layers,
-  ChevronRight,
-  Info,
+  AlertTriangle,
+  Wifi,
+  Eye,
   Clock,
-  Eye
+  Save,
 } from 'lucide-react';
 import { SCRIPTED_SCENARIOS } from '../data/scriptedScenarios';
 import { generateProceduralScenario } from '../engine/proceduralGenerator';
@@ -35,31 +33,35 @@ import { generateSeedString } from '../engine/seedRNG';
 import { useSimulator } from '../context/SimulatorContext';
 import { useSettings } from '../context/SettingsContext';
 import { dataLayer } from '../data/dataLayer';
-import { Badge } from '../components/common/Badge';
 import { TacticalRadarMap } from '../components/scenario/TacticalRadarMap';
 import { OpordBriefingModal } from '../components/scenario/OpordBriefingModal';
 import { ScenarioJsonModal } from '../components/scenario/ScenarioJsonModal';
 import { CustomFleetEditor } from '../components/scenario/CustomFleetEditor';
 
-/**
- * ScenarioBuilderPage
- * Rebuilt Mission Architect & Scenario Builder for Counter-Drone Operations
- * SIH26247 DSSC / MoD Air Defence Simulation Platform
- */
+const THEATRE_IMAGE = {
+  high_altitude: './media/mq9-reaper.jpg',
+  urban: './media/matrice-quad.jpg',
+  desert: './media/mq9-inflight.jpg',
+  littoral: './media/delta-wing.jpg',
+  critical_infra: './media/hexacopter.jpg',
+  airbase: './media/tethered-sentry.jpg',
+  convoy: './media/fpv-strike.jpg',
+};
+
+const getTheatreImage = (scenario) => {
+  return THEATRE_IMAGE[scenario?.theatre] || THEATRE_IMAGE[scenario?.environment?.terrain] || './media/delta-wing.jpg';
+};
+
 export function ScenarioBuilderPage({ onLaunchSimulation }) {
   const { startMission } = useSimulator();
   const { adaptiveLevel, difficultyConfig } = useSettings();
 
-  // Mode: 'scripted' | 'procedural' | 'architect' | 'saved'
-  const [activeTab, setActiveTab] = useState('scripted');
-
-  // Certified Scenarios State & Filter
-  const [scriptedList, setScriptedList] = useState(SCRIPTED_SCENARIOS);
+  const [activeTab, setActiveTab] = useState('scripted'); // 'scripted' | 'procedural' | 'architect' | 'saved'
   const [theatreFilter, setTheatreFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedScripted, setSelectedScripted] = useState(SCRIPTED_SCENARIOS[0]);
 
-  // Procedural Generator State
+  // Procedural state
   const [seed, setSeed] = useState(generateSeedString());
   const [timeOfDay, setTimeOfDay] = useState('day');
   const [weather, setWeather] = useState('clear');
@@ -67,9 +69,8 @@ export function ScenarioBuilderPage({ onLaunchSimulation }) {
   const [sensorState, setSensorState] = useState('nominal');
   const [threatType, setThreatType] = useState('swarm');
   const [swarmSize, setSwarmSize] = useState(6);
-  const [ingressPattern, setIngressPattern] = useState('pincer');
 
-  // Custom Mission Architect State
+  // Custom Mission Architect state
   const [customMission, setCustomMission] = useState({
     id: `scn-custom-${Date.now()}`,
     seed: generateSeedString(),
@@ -78,11 +79,11 @@ export function ScenarioBuilderPage({ onLaunchSimulation }) {
     theatre: 'urban',
     location: 'Forward Strategic Command Perimeter',
     description: 'Custom officer mission simulating synchronized multi-vector drone incursions.',
-    tacticalObjective: 'Neutralize unauthorized aerial tracks before 140m defense barrier breach. Enforce strict ROE against friendly and civilian corridors.',
+    tacticalObjective: 'Neutralize unauthorized aerial tracks before perimeter breach while enforcing strict ROE.',
     roeRules: [
-      'Positive optical/RF identification required before kinetic escalation',
-      'Electronic Warfare RF Jamming authorized on confirmed hostile frequencies',
-      'Hold fire on civilian and friendly transponders'
+      'Positive optical/RF identification required before kinetic engagement',
+      'Electronic Warfare jamming authorized on confirmed hostile frequencies',
+      'Hold fire on civilian and friendly transponders',
     ],
     defendedSite: {
       name: 'Forward Defense Node 01',
@@ -91,208 +92,95 @@ export function ScenarioBuilderPage({ onLaunchSimulation }) {
       engagementRadius: 300,
       elevation: 210,
     },
-    environment: {
-      timeOfDay: 'dusk',
-      weather: 'clear',
-      terrain: 'urban',
-    },
-    sensorState: {
-      mode: 'degraded_radar',
-      radarHealth: 0.75,
-      eoirHealth: 0.85,
-      jammerActive: false,
-      acousticHealth: 0.90,
-    },
+    environment: { timeOfDay: 'day', weather: 'clear', terrain: 'urban' },
+    sensorState: { mode: 'degraded_radar', radarHealth: 0.75, eoirHealth: 0.85, jammerActive: false },
     threatType: 'swarm',
     swarmSize: 4,
     durationSeconds: 90,
     contacts: [
-      {
-        id: 'trk-cust-01',
-        callsign: 'VIPER-01',
-        type: 'hostile',
-        role: 'attacker',
-        behavior: 'attack',
-        modelType: 'delta_wing',
-        spawnTime: 1.0,
-        position: [-180, 45, 120],
-        velocity: [15, 0, -10],
-        speed: 18.0,
-        altitude: 45,
-        headingDeg: 75,
-        distance: 215,
-        radarCrossSection: 0.022,
-        thermalSignature: 0.82,
-        rfFrequency: '2.44 GHz',
-      },
-      {
-        id: 'trk-cust-02',
-        callsign: 'VIPER-02',
-        type: 'hostile',
-        role: 'attacker',
-        behavior: 'attack',
-        modelType: 'fpv_kamikaze',
-        spawnTime: 3.5,
-        position: [-200, 35, 140],
-        velocity: [18, 0, -12],
-        speed: 22.0,
-        altitude: 35,
-        headingDeg: 78,
-        distance: 244,
-        radarCrossSection: 0.012,
-        thermalSignature: 0.88,
-        rfFrequency: '5.8 GHz',
-      },
-      {
-        id: 'trk-cust-03',
-        callsign: 'GHOST-JAMMER',
-        type: 'hostile',
-        role: 'decoy',
-        behavior: 'loiter',
-        modelType: 'swarm_decoy',
-        spawnTime: 6.0,
-        position: [-160, 75, -170],
-        velocity: [11, 0, 11],
-        speed: 15.0,
-        altitude: 75,
-        headingDeg: 45,
-        distance: 233,
-        radarCrossSection: 0.080,
-        thermalSignature: 0.90,
-        rfFrequency: 'Standoff Jammer',
-      },
-      {
-        id: 'trk-cust-04',
-        callsign: 'CIV-ESCORT',
-        type: 'benign',
-        role: 'transit',
-        behavior: 'loiter',
-        modelType: 'civilian_cargo',
-        spawnTime: 9.0,
-        position: [190, 80, 150],
-        velocity: [-7, 0, -6],
-        speed: 9.5,
-        altitude: 80,
-        headingDeg: 230,
-        distance: 242,
-        radarCrossSection: 0.038,
-        thermalSignature: 0.42,
-        rfFrequency: '2.41 GHz WiFi',
-      },
+      { id: 'trk-cust-01', callsign: 'VIPER-01', type: 'hostile', role: 'attacker', behavior: 'attack', modelType: 'delta_wing', spawnTime: 1.0, position: [-180, 45, 120], velocity: [15, 0, -10], speed: 18, altitude: 45, headingDeg: 75, distance: 215, radarCrossSection: 0.022, rfFrequency: '2.44 GHz' },
+      { id: 'trk-cust-02', callsign: 'VIPER-02', type: 'hostile', role: 'attacker', behavior: 'attack', modelType: 'fpv_kamikaze', spawnTime: 3.5, position: [-200, 35, 140], velocity: [18, 0, -12], speed: 22, altitude: 35, headingDeg: 78, distance: 244, radarCrossSection: 0.012, rfFrequency: '5.8 GHz' },
+      { id: 'trk-cust-03', callsign: 'GHOST-JAM', type: 'hostile', role: 'decoy', behavior: 'loiter', modelType: 'swarm_decoy', spawnTime: 6.0, position: [-160, 75, -170], velocity: [11, 0, 11], speed: 15, altitude: 75, headingDeg: 45, distance: 233, radarCrossSection: 0.08, rfFrequency: 'Jammer' },
+      { id: 'trk-cust-04', callsign: 'CIV-MED', type: 'benign', role: 'transit', behavior: 'loiter', modelType: 'civilian_cargo', spawnTime: 9.0, position: [190, 80, 150], velocity: [-7, 0, -6], speed: 9.5, altitude: 80, headingDeg: 230, distance: 242, radarCrossSection: 0.038, rfFrequency: 'ADS-B' },
     ],
   });
 
-  // Saved Custom Scenarios from LocalStorage
   const [savedScenarios, setSavedScenarios] = useState([]);
-
-  // Active Scenario Preview
   const [previewScenario, setPreviewScenario] = useState(SCRIPTED_SCENARIOS[0]);
   const [selectedRadarContactId, setSelectedRadarContactId] = useState(null);
-
-  // Modals
   const [isOpordOpen, setIsOpordOpen] = useState(false);
   const [isJsonModalOpen, setIsJsonModalOpen] = useState(false);
   const [copiedSeed, setCopiedSeed] = useState(false);
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState(null);
+  const [toast, setToast] = useState(null);
 
-  // Load scenarios from dataLayer on mount
   useEffect(() => {
-    const loadFromStore = async () => {
-      const allScenarios = await dataLayer.getScenarios();
-      const customOnly = allScenarios.filter((s) => !SCRIPTED_SCENARIOS.some((sc) => sc.id === s.id));
-      setSavedScenarios(customOnly);
+    const load = async () => {
+      const all = await dataLayer.getScenarios();
+      setSavedScenarios(all.filter((s) => !SCRIPTED_SCENARIOS.some((sc) => sc.id === s.id)));
     };
-    loadFromStore();
+    load();
   }, []);
 
-  // Update preview scenario when parameters or tabs change
   useEffect(() => {
     if (activeTab === 'scripted') {
       setPreviewScenario(selectedScripted);
     } else if (activeTab === 'procedural') {
-      const generated = generateProceduralScenario({
-        seed,
-        timeOfDay,
-        weather,
-        terrain,
-        sensorState,
-        threatType,
-        swarmSize,
-      });
-      setPreviewScenario(generated);
+      setPreviewScenario(
+        generateProceduralScenario({ seed, timeOfDay, weather, terrain, sensorState, threatType, swarmSize })
+      );
     } else if (activeTab === 'architect') {
       setPreviewScenario(customMission);
     }
-  }, [
-    activeTab,
-    selectedScripted,
-    seed,
-    timeOfDay,
-    weather,
-    terrain,
-    sensorState,
-    threatType,
-    swarmSize,
-    customMission,
-  ]);
+  }, [activeTab, selectedScripted, seed, timeOfDay, weather, terrain, sensorState, threatType, swarmSize, customMission]);
 
-  // Filtered Certified Scenarios
   const filteredScripted = useMemo(() => {
     return SCRIPTED_SCENARIOS.filter((sc) => {
-      const matchesTheatre = theatreFilter === 'all' || sc.theatre === theatreFilter;
-      const matchesSearch =
-        !searchQuery ||
-        sc.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        sc.location?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        sc.tag?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        sc.seed?.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesTheatre && matchesSearch;
+      const okTheatre = theatreFilter === 'all' || sc.theatre === theatreFilter;
+      const q = searchQuery.toLowerCase();
+      const okSearch =
+        !q ||
+        sc.name.toLowerCase().includes(q) ||
+        sc.location?.toLowerCase().includes(q) ||
+        sc.seed?.toLowerCase().includes(q);
+      return okTheatre && okSearch;
     });
   }, [theatreFilter, searchQuery]);
 
-  // Derived Threat Intelligence Analytics for current preview scenario
-  const threatAnalytics = useMemo(() => {
+  const analytics = useMemo(() => {
     const contacts = previewScenario?.contacts || previewScenario?.threats || [];
     const hostile = contacts.filter((c) => (c.type || c.threatCategory) === 'hostile');
     const benign = contacts.filter((c) => (c.type || c.threatCategory) === 'benign');
     const friendly = contacts.filter((c) => (c.type || c.threatCategory) === 'friendly');
-
-    // Calculate minimum Time to Perimeter (TTP)
     let minTtp = 999;
     contacts.forEach((c) => {
-      const pos = c.position || [150, 40, 150];
-      const dist = Math.hypot(pos[0], pos[2]);
-      const spd = c.speed || 15;
-      const ttp = (dist - 140) / spd; // time to 140m kill zone
+      const p = c.position || [150, 40, 150];
+      const ttp = (Math.hypot(p[0], p[2]) - 140) / (c.speed || 15);
       if (ttp < minTtp) minTtp = Math.max(1, ttp);
     });
-
-    const isJamming = previewScenario?.sensorState?.mode === 'jammed' || previewScenario?.sensorState?.jammerActive;
-    const hasCivilians = benign.length > 0;
-
+    const rHealth = Math.round((previewScenario?.sensorState?.radarHealth ?? 0.95) * 100);
+    const eHealth = Math.round((previewScenario?.sensorState?.eoirHealth ?? 0.92) * 100);
     return {
+      contacts,
       total: contacts.length,
       hostileCount: hostile.length,
-      benignCount: benign.length,
-      friendlyCount: friendly.length,
+      safeCount: benign.length + friendly.length,
       minTtp: minTtp === 999 ? 12 : Math.round(minTtp),
-      isJamming,
-      hasCivilians,
-      roeComplexity: hasCivilians && hostile.length > 3 ? 'High' : hasCivilians ? 'Medium' : 'Low',
-      geometry:
-        hostile.length > 5
-          ? 'Omnidirectional Flocking'
-          : hostile.length >= 3
-          ? 'Multi-Vector Pincer Ingress'
-          : 'Linear Standoff Vector',
+      rHealth,
+      eHealth,
+      isJamming: previewScenario?.sensorState?.mode === 'jammed' || previewScenario?.sensorState?.jammerActive,
     };
   }, [previewScenario]);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2600);
+  };
 
   const handleCopySeed = () => {
     if (!previewScenario?.seed) return;
     navigator.clipboard.writeText(previewScenario.seed);
     setCopiedSeed(true);
-    setTimeout(() => setCopiedSeed(false), 2000);
+    setTimeout(() => setCopiedSeed(false), 1800);
   };
 
   const handleApplyAdaptive = () => {
@@ -302,54 +190,40 @@ export function ScenarioBuilderPage({ onLaunchSimulation }) {
     setSwarmSize(difficultyConfig.swarmSize || 6);
     setThreatType(difficultyConfig.swarmSize > 1 ? 'swarm' : 'single');
     setSeed(generateSeedString());
+    showToast(`Applied Level ${adaptiveLevel} adaptive preset`);
   };
 
-  const handleCloneToArchitect = (sourceScenario) => {
-    const cloned = {
-      ...sourceScenario,
+  const handleCloneToArchitect = (src) => {
+    setCustomMission({
+      ...src,
       id: `scn-custom-${Date.now()}`,
       seed: generateSeedString(),
-      name: `Custom Copy: ${sourceScenario.name}`,
-      contacts: (sourceScenario.contacts || sourceScenario.threats || []).map((c, i) => ({
+      name: `${src.name} (Custom)`,
+      contacts: (src.contacts || src.threats || []).map((c, i) => ({
         ...c,
         id: `trk-clone-${Date.now()}-${i + 1}`,
       })),
-    };
-    setCustomMission(cloned);
+    });
     setActiveTab('architect');
+    showToast('Cloned into Custom Studio');
   };
 
-  const handleSaveCustomMission = async () => {
-    const toSave = {
+  const handleSaveCustom = async () => {
+    await dataLayer.saveScenario({
       ...customMission,
       swarmSize: customMission.contacts.length,
       threatType: customMission.contacts.length > 1 ? 'swarm' : 'single',
-    };
-    await dataLayer.saveScenario(toSave);
+    });
     const all = await dataLayer.getScenarios();
-    const customOnly = all.filter((s) => !SCRIPTED_SCENARIOS.some((sc) => sc.id === s.id));
-    setSavedScenarios(customOnly);
-    setSaveSuccessMsg('Scenario saved to DSSC custom library!');
-    setTimeout(() => setSaveSuccessMsg(null), 3000);
+    setSavedScenarios(all.filter((s) => !SCRIPTED_SCENARIOS.some((sc) => sc.id === s.id)));
+    showToast('Saved to My Missions');
   };
 
-  const handleDeleteSavedScenario = async (id) => {
-    if (confirm('Delete this custom scenario from local library?')) {
-      await dataLayer.deleteScenario(id);
-      const all = await dataLayer.getScenarios();
-      const customOnly = all.filter((s) => !SCRIPTED_SCENARIOS.some((sc) => sc.id === s.id));
-      setSavedScenarios(customOnly);
-      if (previewScenario.id === id) {
-        setPreviewScenario(SCRIPTED_SCENARIOS[0]);
-      }
-    }
-  };
-
-  const handleImportScenario = (imported) => {
-    setCustomMission(imported);
-    setActiveTab('architect');
-    setSaveSuccessMsg('Imported scenario loaded into Custom Architect!');
-    setTimeout(() => setSaveSuccessMsg(null), 3000);
+  const handleDeleteSaved = async (id) => {
+    await dataLayer.deleteScenario(id);
+    const all = await dataLayer.getScenarios();
+    setSavedScenarios(all.filter((s) => !SCRIPTED_SCENARIOS.some((sc) => sc.id === s.id)));
+    showToast('Scenario removed');
   };
 
   const handleLaunch = () => {
@@ -358,346 +232,323 @@ export function ScenarioBuilderPage({ onLaunchSimulation }) {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Top Banner: Title & 4-Way Mode Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#B30000]/15 border border-[#FF1A1A]/30 text-xs font-heading font-bold text-[#FF1A1A] mb-2 uppercase">
-            <Radio className="w-3.5 h-3.5" />
-            <span>Mission Scenario Configuration // SIH26247 DSSC</span>
-          </div>
-          <h1 className="text-3xl font-heading font-black text-white uppercase tracking-wider">
-            Tactical Threat Scenario Builder
-          </h1>
-          <p className="text-sm text-gray-400 mt-1 font-sans">
-            Author certified Staff College doctrine sorties, synthesize reproducible seed-based swarms, or engineer custom tactical missions.
-          </p>
-        </div>
-
-        {/* 4 Mode Buttons */}
-        <div className="flex flex-wrap items-center bg-[#121212] border border-white/10 p-1 rounded-xl">
-          <button
-            onClick={() => setActiveTab('scripted')}
-            className={`px-3.5 py-2 rounded-lg font-heading text-xs font-bold transition-all uppercase ${
-              activeTab === 'scripted'
-                ? 'bg-[#B30000] text-white shadow-red-glow-sm'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            Certified Doctrines ({SCRIPTED_SCENARIOS.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('procedural')}
-            className={`px-3.5 py-2 rounded-lg font-heading text-xs font-bold transition-all flex items-center gap-1.5 uppercase ${
-              activeTab === 'procedural'
-                ? 'bg-[#B30000] text-white shadow-red-glow-sm'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Procedural Generator</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('architect')}
-            className={`px-3.5 py-2 rounded-lg font-heading text-xs font-bold transition-all flex items-center gap-1.5 uppercase ${
-              activeTab === 'architect'
-                ? 'bg-[#B30000] text-white shadow-red-glow-sm'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Custom Architect</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('saved')}
-            className={`px-3.5 py-2 rounded-lg font-heading text-xs font-bold transition-all flex items-center gap-1.5 uppercase ${
-              activeTab === 'saved'
-                ? 'bg-[#B30000] text-white shadow-red-glow-sm'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>My Missions ({savedScenarios.length})</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Adaptive Difficulty Recommendation Notice */}
-      <div className="p-4 rounded-xl bg-[#121212] border border-amber-500/40 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-500 font-mono font-bold">
-            L{adaptiveLevel}
-          </div>
-          <div>
-            <div className="font-heading text-xs font-bold text-white uppercase tracking-wide flex items-center gap-2">
-              <span>Adaptive Training Recommendation: {difficultyConfig.title}</span>
-              <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-mono">
-                AUTONOMOUS CURRICULUM
-              </span>
-            </div>
-            <div className="text-xs text-gray-400 font-sans mt-0.5">
-              {difficultyConfig.description} | Target Swarm Density: <span className="text-white font-mono">{difficultyConfig.swarmSize} UAVs</span> | Sensor Profile: <span className="text-amber-400 font-mono">{difficultyConfig.sensorState}</span>
-            </div>
-          </div>
-        </div>
-
-        <button
-          onClick={handleApplyAdaptive}
-          className="px-3.5 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-400 font-mono text-xs font-bold transition-colors uppercase cursor-pointer"
-        >
-          Apply Adaptive Preset
-        </button>
-      </div>
-
-      {/* Save Success Alert */}
-      {saveSuccessMsg && (
-        <div className="p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-mono text-xs flex items-center gap-2">
-          <Check className="w-4 h-4" />
-          <span>{saveSuccessMsg}</span>
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-7 py-5 space-y-5 animate-fade-in">
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl ops-glass-strong border border-[#C6F135]/40 text-xs text-white flex items-center gap-2 shadow-2xl">
+          <Check className="w-4 h-4 text-[#C6F135]" />
+          <span>{toast}</span>
         </div>
       )}
 
-      {/* Main Grid: Parameters / Editor (Left) & Radar & Briefing Preview (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Column (Span 7) */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* TAB 1: CERTIFIED SCRIPTED DOCTRINES */}
-          {activeTab === 'scripted' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-heading text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-[#FF1A1A]" />
-                  <span>Select Certified DSSC Scenario</span>
-                </h3>
+      {/* HEADER BAR */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-[28px] font-heading font-semibold text-white tracking-tight">
+            Mission Scenario Studio
+          </h1>
+          <p className="text-xs text-[#8C919B] mt-0.5">
+            Pick a certified sortie, generate a reproducible seed, or build your own drone swarm.
+          </p>
+        </div>
 
-                {/* Search Bar */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Segmented Mode Pill */}
+          <div className="flex items-center p-1 rounded-full ops-glass gap-0.5">
+            {[
+              { id: 'scripted', label: 'Doctrines' },
+              { id: 'procedural', label: 'Generator', icon: Sparkles },
+              { id: 'architect', label: 'Custom', icon: Sliders },
+              { id: 'saved', label: `Saved (${savedScenarios.length})`, icon: Layers },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setActiveTab(t.id)}
+                  className={`h-8 px-3 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                    active
+                      ? 'bg-[#F4F5F7] text-[#0B0C0E] font-semibold shadow-sm'
+                      : 'text-[#9BA1AC] hover:text-white'
+                  }`}
+                >
+                  {Icon && <Icon className="w-3.5 h-3.5" />}
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={handleLaunch}
+            className="h-10 px-5 rounded-full ops-lime-btn text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Launch Sortie</span>
+          </button>
+        </div>
+      </div>
+
+      {/* TOOLBAR: FILTERS + SEARCH + ADAPTIVE PRESET (Doctrines View) */}
+      {activeTab === 'scripted' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'high_altitude', label: 'Himalayan' },
+                { id: 'urban', label: 'Urban' },
+                { id: 'desert', label: 'Desert' },
+                { id: 'littoral', label: 'Coastal' },
+                { id: 'critical_infra', label: 'Infra' },
+                { id: 'airbase', label: 'Airbase' },
+                { id: 'convoy', label: 'Convoy' },
+              ].map((th) => (
+                <button
+                  key={th.id}
+                  onClick={() => setTheatreFilter(th.id)}
+                  className={`h-8 px-3 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                    theatreFilter === th.id
+                      ? 'bg-[#C6F135] text-[#0B0C0E] border-[#C6F135] font-semibold'
+                      : 'bg-white/[0.035] border-white/[0.08] text-[#9BA1AC] hover:text-white'
+                  }`}
+                >
+                  {th.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#6D727D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search theatre, seed, or tag..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-[#0A0A0A] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-[#FF1A1A] w-56"
+                  placeholder="Search scenarios..."
+                  className="h-8 w-44 sm:w-52 pl-8 pr-3 rounded-full bg-white/[0.04] border border-white/[0.08] focus:border-[#C6F135]/50 text-xs text-white placeholder:text-[#6D727D] outline-none"
                 />
               </div>
-
-              {/* Theatre Quick Filters */}
-              <div className="flex flex-wrap items-center gap-1.5 pb-2">
-                {[
-                  { id: 'all', label: 'All Theatres' },
-                  { id: 'high_altitude', label: 'Himalayan LAC' },
-                  { id: 'urban', label: 'Urban Citadel' },
-                  { id: 'desert', label: 'Western Desert' },
-                  { id: 'littoral', label: 'Naval Littoral' },
-                  { id: 'critical_infra', label: 'Refinery Infra' },
-                  { id: 'airbase', label: 'Airbase Runway' },
-                  { id: 'convoy', label: 'Mobile Convoy' },
-                ].map((th) => (
-                  <button
-                    key={th.id}
-                    onClick={() => setTheatreFilter(th.id)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors ${
-                      theatreFilter === th.id
-                        ? 'bg-[#B30000] text-white font-bold'
-                        : 'bg-[#121212] text-gray-400 hover:text-white border border-white/5'
-                    }`}
-                  >
-                    {th.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* List of Scenarios */}
-              <div className="space-y-3 max-h-[580px] overflow-y-auto pr-1">
-                {filteredScripted.map((sc) => {
-                  const isSelected = selectedScripted.id === sc.id;
-                  const hostiles = (sc.contacts || []).filter((c) => c.type === 'hostile').length;
-                  const nonHostiles = (sc.contacts || []).length - hostiles;
-
-                  return (
-                    <div
-                      key={sc.id}
-                      onClick={() => setSelectedScripted(sc)}
-                      className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                        isSelected
-                          ? 'bg-[#B30000]/15 border-[#FF1A1A] shadow-red-glow-sm'
-                          : 'bg-[#121212] border-white/10 hover:border-white/20'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-heading text-sm font-bold text-white uppercase">{sc.name}</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0A0A0A] text-[#FF1A1A] border border-[#FF1A1A]/30">
-                            {sc.tag || 'DOCTRINE SORTIE'}
-                          </span>
-                        </div>
-                        <Badge
-                          category={sc.difficulty?.includes('Extreme') ? 'hostile' : sc.difficulty?.includes('Tactical') ? 'unknown' : 'friendly'}
-                          label={sc.difficulty}
-                          size="sm"
-                        />
-                      </div>
-
-                      <div className="text-xs text-gray-400 font-mono mb-2 flex items-center gap-1.5">
-                        <MapPin className="w-3 h-3 text-[#FF1A1A]" />
-                        <span>{sc.location}</span>
-                      </div>
-
-                      <p className="text-xs text-gray-300 font-sans leading-relaxed mb-3">
-                        {sc.description}
-                      </p>
-
-                      <div className="grid grid-cols-4 gap-2 text-[10px] font-mono text-gray-400 pt-2 border-t border-white/10">
-                        <div>
-                          HOSTILES: <span className="text-red-400 font-bold">{hostiles}</span>
-                          {nonHostiles > 0 && <span className="text-cyan-400 ml-1">+{nonHostiles} Civ</span>}
-                        </div>
-                        <div>TERRAIN: <span className="text-white uppercase">{sc.environment?.terrain}</span></div>
-                        <div>WEATHER: <span className="text-white uppercase">{sc.environment?.weather}</span></div>
-                        <div>SENSORS: <span className="text-amber-400 uppercase">{sc.sensorState?.mode?.replace('_', ' ')}</span></div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-3 mt-2 border-t border-white/5">
-                        <span className="text-[10px] font-mono text-gray-400">
-                          SEED: <span className="text-white font-bold">{sc.seed}</span>
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCloneToArchitect(sc);
-                            }}
-                            className="px-2 py-1 rounded bg-[#0A0A0A] hover:bg-white/10 border border-white/10 text-[10px] font-mono text-gray-300 hover:text-white"
-                          >
-                            Clone to Custom
-                          </button>
-                          <span className="text-[10px] font-heading font-bold text-[#FF1A1A] uppercase flex items-center gap-1">
-                            {isSelected ? 'ACTIVE SELECTION' : 'CLICK TO LOAD'}
-                            <ChevronRight className="w-3 h-3" />
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {filteredScripted.length === 0 && (
-                  <div className="p-8 text-center border border-dashed border-white/10 rounded-xl text-gray-400 font-mono text-xs">
-                    No certified scenarios matching current theatre filter or search query.
-                  </div>
-                )}
-              </div>
+              <button
+                onClick={handleApplyAdaptive}
+                className="h-8 px-3 rounded-full bg-[#F5A623]/15 hover:bg-[#F5A623]/25 border border-[#F5A623]/35 text-[#F5B841] text-[11px] font-medium cursor-pointer whitespace-nowrap"
+              >
+                L{adaptiveLevel} Adaptive Preset
+              </button>
             </div>
+          </div>
+
+          {/* VISUAL REAL-PHOTO SCENARIO CARD GRID (NEW HORIZONTAL LAYOUT!) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {filteredScripted.map((sc) => {
+              const isSelected = selectedScripted.id === sc.id;
+              const hostiles = (sc.contacts || []).filter((c) => c.type === 'hostile').length;
+              const safe = (sc.contacts || []).length - hostiles;
+              return (
+                <button
+                  key={sc.id}
+                  onClick={() => setSelectedScripted(sc)}
+                  className={`text-left rounded-2xl overflow-hidden border transition-all cursor-pointer group ${
+                    isSelected
+                      ? 'border-[#C6F135] bg-[#16191D] shadow-lime-glow-sm'
+                      : 'border-white/[0.08] bg-[#14161A] hover:border-white/25'
+                  }`}
+                >
+                  <div className="relative h-28 bg-[#0B0C0E] overflow-hidden">
+                    <img
+                      src={getTheatreImage(sc)}
+                      alt={sc.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#14161A] via-[#14161A]/35 to-transparent" />
+                    <div className="absolute top-2 left-2 right-2 flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded-full bg-[#0B0C0E]/80 backdrop-blur-md border border-white/10 text-[9px] font-mono text-white">
+                        {sc.environment?.terrain || 'urban'}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[9px] font-medium backdrop-blur-md border ${
+                          sc.difficulty?.includes('Extreme')
+                            ? 'bg-[#E5484D]/25 text-[#FF8589] border-[#E5484D]/40'
+                            : 'bg-[#F5A623]/20 text-[#F5C669] border-[#F5A623]/35'
+                        }`}
+                      >
+                        {sc.difficulty?.split('(')[0].trim()}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-3.5 space-y-2">
+                    <div className={`font-heading text-xs font-semibold truncate ${isSelected ? 'text-[#C6F135]' : 'text-white'}`}>
+                      {sc.name}
+                    </div>
+                    <div className="text-[10px] text-[#8C919B] flex items-center gap-1 truncate">
+                      <MapPin className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{sc.location}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] font-mono pt-1.5 border-t border-white/[0.06]">
+                      <span className="text-[#FF6B70]">{hostiles} Hostile</span>
+                      <span className="text-[#56B4E9]">{safe} Safe</span>
+                      <span className="text-[#6D727D]">{sc.environment?.weather}</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* MAIN ASYMMETRIC SPLIT WORKSPACE */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* LEFT 7 COLS: Dynamic Workspace (PPI Radar in Doctrines / Controls in Generator / Fleet in Custom / List in Saved) */}
+        <div className="lg:col-span-7 space-y-4">
+          {activeTab === 'scripted' && (
+            <>
+              <TacticalRadarMap
+                scenario={previewScenario}
+                selectedContactId={selectedRadarContactId}
+                onSelectContact={setSelectedRadarContactId}
+              />
+              {/* Compact Track Manifest Pills */}
+              <div className="ops-card rounded-2xl p-4 space-y-2.5">
+                <div className="text-xs font-heading font-semibold text-white">
+                  Scenario Tracks ({analytics.contacts.length})
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {analytics.contacts.map((c, i) => {
+                    const active = selectedRadarContactId === c.id;
+                    const dot = c.type === 'friendly' ? 'bg-[#2ED47A]' : c.type === 'benign' ? 'bg-[#56B4E9]' : 'bg-[#E5484D]';
+                    return (
+                      <button
+                        key={c.id || i}
+                        onClick={() => setSelectedRadarContactId(c.id)}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#C6F135]/10 border-[#C6F135]/50'
+                            : 'bg-white/[0.025] border-white/[0.07] hover:border-white/[0.16]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-white">
+                          <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+                          <span className="truncate">{c.callsign || `T-${i + 1}`}</span>
+                        </div>
+                        <div className="text-[10px] text-[#8C919B] mt-0.5 tabular-nums">
+                          {c.speed || 16} m/s · ALT {c.altitude || 45}m
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
           )}
 
-          {/* TAB 2: PROCEDURAL DETERMINISTIC GENERATOR */}
           {activeTab === 'procedural' && (
-            <div className="bg-[#121212] border border-white/10 rounded-xl p-6 space-y-6">
-              <div className="flex items-center justify-between">
+            <div className="ops-card rounded-[22px] p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-heading text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#FF1A1A]" />
-                    <span>Deterministic Seed Engine</span>
+                  <h3 className="font-heading text-base font-semibold text-white flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#C6F135]" />
+                    Deterministic Seed Generator
                   </h3>
-                  <p className="text-xs text-gray-400 font-sans mt-0.5">
-                    Mulberry32 PRNG ensures 100% mathematical reproducibility across any unit-level laptop.
+                  <p className="text-xs text-[#8C919B] mt-0.5">
+                    Share a seed string to replay the exact same mission across devices.
                   </p>
                 </div>
                 <button
                   onClick={() => setSeed(generateSeedString())}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A0A0A] border border-white/10 hover:border-[#FF1A1A] text-[#FF1A1A] text-xs font-mono font-bold transition-colors cursor-pointer"
+                  className="h-8 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-xs font-medium text-[#C6F135] flex items-center gap-1.5 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Randomize Seed</span>
+                  <span>New Seed</span>
                 </button>
               </div>
 
-              {/* Seed Display & Copy */}
-              <div className="p-3.5 rounded-lg bg-[#0A0A0A] border border-[#FF1A1A]/30 flex items-center justify-between">
+              {/* Seed Input */}
+              <div className="p-3.5 rounded-2xl bg-[#0B0C0E] border border-[#C6F135]/30 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-[10px] font-mono text-gray-400 uppercase">Deterministic Seed String</div>
+                  <div className="text-[10px] font-mono text-[#8C919B] uppercase">Seed Code</div>
                   <input
-                    type="text"
                     value={seed}
                     onChange={(e) => setSeed(e.target.value.toUpperCase())}
-                    className="font-mono font-bold text-[#FF1A1A] bg-transparent border-none focus:outline-none text-base tracking-wider uppercase"
+                    className="bg-transparent text-lg font-mono font-semibold text-[#C6F135] outline-none tracking-wider uppercase w-full"
                   />
                 </div>
                 <button
                   onClick={handleCopySeed}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded bg-[#121212] border border-white/10 text-xs font-mono text-gray-400 hover:text-white"
+                  className="h-8 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-xs text-white flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
-                  {copiedSeed ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedSeed ? <Check className="w-3.5 h-3.5 text-[#2ED47A]" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedSeed ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
 
-              {/* Terrain & Weather */}
-              <div className="grid grid-cols-2 gap-4 font-mono text-xs">
-                <div>
-                  <label className="block text-gray-400 mb-1.5 uppercase font-bold">Terrain Model</label>
-                  <select
-                    value={terrain}
-                    onChange={(e) => setTerrain(e.target.value)}
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2.5 text-white focus:outline-none focus:border-[#FF1A1A]"
-                  >
-                    <option value="urban">Urban (Metro Cityscape & High-Rises)</option>
-                    <option value="rural">Rural (Rolling Hills & Mountain Corridor)</option>
-                    <option value="coastal">Coastal (Sea Littoral & Marine Clutter)</option>
-                    <option value="outpost">High-Altitude (Sub-Zero Ridge Post)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-gray-400 mb-1.5 uppercase font-bold">Atmospheric Weather</label>
-                  <select
-                    value={weather}
-                    onChange={(e) => setWeather(e.target.value)}
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2.5 text-white focus:outline-none focus:border-[#FF1A1A]"
-                  >
-                    <option value="clear">Clear Visibility (Nominal Optics)</option>
-                    <option value="fog">Dense Fog (Severe EO/IR Degradation)</option>
-                    <option value="rain">Monsoon Rain (Radar Clutter & Scatter)</option>
-                    <option value="sandstorm">Desert Sandstorm / Blizzard</option>
-                  </select>
-                </div>
+              {/* Parameters Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                {[
+                  {
+                    label: 'Terrain',
+                    value: terrain,
+                    set: setTerrain,
+                    opts: [
+                      ['urban', 'Urban Outskirts'],
+                      ['mountain', 'Mountain Ridge'],
+                      ['desert', 'Desert Frontier'],
+                      ['coastal', 'Coastal Littoral'],
+                    ],
+                  },
+                  {
+                    label: 'Weather',
+                    value: weather,
+                    set: setWeather,
+                    opts: [
+                      ['clear', 'Clear Sky'],
+                      ['fog', 'Dense Fog'],
+                      ['rain', 'Monsoon Rain'],
+                      ['sandstorm', 'Sandstorm'],
+                    ],
+                  },
+                  {
+                    label: 'Time of Day',
+                    value: timeOfDay,
+                    set: setTimeOfDay,
+                    opts: [
+                      ['day', 'Daylight'],
+                      ['dusk', 'Dusk'],
+                      ['night', 'Night (NVG)'],
+                    ],
+                  },
+                  {
+                    label: 'Sensor Condition',
+                    value: sensorState,
+                    set: setSensorState,
+                    opts: [
+                      ['nominal', 'Nominal (Full)'],
+                      ['degraded_radar', 'Degraded Radar'],
+                      ['degraded_eoir', 'Degraded EO/IR'],
+                      ['jammed', 'Active EW Jamming'],
+                    ],
+                  },
+                ].map((f) => (
+                  <div key={f.label}>
+                    <label className="text-[11px] text-[#8C919B] block mb-1.5">{f.label}</label>
+                    <select
+                      value={f.value}
+                      onChange={(e) => f.set(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl bg-[#0E1014] border border-white/[0.1] focus:border-[#C6F135]/50 text-white outline-none"
+                    >
+                      {f.opts.map(([val, lab]) => (
+                        <option key={val} value={val}>{lab}</option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
               </div>
 
-              {/* Time of Day & Sensor State */}
-              <div className="grid grid-cols-2 gap-4 font-mono text-xs">
-                <div>
-                  <label className="block text-gray-400 mb-1.5 uppercase font-bold">Time of Day</label>
-                  <select
-                    value={timeOfDay}
-                    onChange={(e) => setTimeOfDay(e.target.value)}
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2.5 text-white focus:outline-none focus:border-[#FF1A1A]"
-                  >
-                    <option value="day">Daylight (Visual Optics Active)</option>
-                    <option value="dusk">Dusk / Twilight (Low Light Transitions)</option>
-                    <option value="night">Night (Thermal EO/IR Primary)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-gray-400 mb-1.5 uppercase font-bold">Tactical Sensor Health</label>
-                  <select
-                    value={sensorState}
-                    onChange={(e) => setSensorState(e.target.value)}
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2.5 text-white focus:outline-none focus:border-[#FF1A1A]"
-                  >
-                    <option value="nominal">Nominal Full Operational Capability</option>
-                    <option value="degraded_radar">Degraded Radar (Jitter & Dropouts)</option>
-                    <option value="degraded_eoir">Degraded EO/IR (Optics Inversion)</option>
-                    <option value="jammed">Active EW Jamming (Heavy Clutter & Ghosts)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Swarm Size Slider */}
-              <div className="font-mono text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-gray-400 uppercase font-bold">Threat Swarm Density</label>
-                  <span className="text-[#FF1A1A] font-bold text-sm">{swarmSize} Drone(s)</span>
+              {/* Swarm Size */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#8C919B]">Swarm Density</span>
+                  <span className="font-mono font-semibold text-[#C6F135]">{swarmSize} Drones</span>
                 </div>
                 <input
                   type="range"
@@ -705,463 +556,262 @@ export function ScenarioBuilderPage({ onLaunchSimulation }) {
                   max="16"
                   value={swarmSize}
                   onChange={(e) => {
-                    const val = parseInt(e.target.value);
-                    setSwarmSize(val);
-                    setThreatType(val === 1 ? 'single' : 'swarm');
+                    const v = parseInt(e.target.value, 10);
+                    setSwarmSize(v);
+                    setThreatType(v === 1 ? 'single' : 'swarm');
                   }}
-                  className="w-full accent-[#FF1A1A] h-2 bg-[#0A0A0A] rounded-lg cursor-pointer"
+                  className="w-full accent-[#C6F135] h-1.5 bg-white/[0.1] rounded-full cursor-pointer"
                 />
-                <div className="flex items-center justify-between text-[10px] text-gray-500">
-                  <span>1 (Single Infiltrator)</span>
-                  <span>4 (Squadron Pincer)</span>
-                  <span>8 (Saturation Attack)</span>
-                  <span>16 (Maximum Overmatch)</span>
-                </div>
               </div>
 
-              {/* Ingress Symmetry Option */}
-              <div className="grid grid-cols-2 gap-4 font-mono text-xs pt-2 border-t border-white/10">
-                <div>
-                  <label className="block text-gray-400 mb-1.5 uppercase font-bold">Ingress Vector Profile</label>
-                  <select
-                    value={ingressPattern}
-                    onChange={(e) => setIngressPattern(e.target.value)}
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2 text-white focus:outline-none focus:border-[#FF1A1A]"
-                  >
-                    <option value="pincer">Dual Pincer Ingress</option>
-                    <option value="omnidirectional">360° Omnidirectional Saturation</option>
-                    <option value="chokepoint">Narrow Valley Corridor Chokepoint</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-gray-400 mb-1.5 uppercase font-bold">Tactical Classification</label>
-                  <div className="p-2 rounded-lg bg-[#0A0A0A] text-gray-300 text-xs border border-white/10">
-                    70% Hostile | 15% Benign Cargo | 15% Friendly
-                  </div>
-                </div>
-              </div>
+              <TacticalRadarMap
+                scenario={previewScenario}
+                selectedContactId={selectedRadarContactId}
+                onSelectContact={setSelectedRadarContactId}
+              />
             </div>
           )}
 
-          {/* TAB 3: CUSTOM MISSION ARCHITECT */}
           {activeTab === 'architect' && (
-            <div className="bg-[#121212] border border-white/10 rounded-xl p-6 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+            <div className="ops-card rounded-[22px] p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
                 <div>
-                  <h3 className="font-heading text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-[#FF1A1A]" />
-                    <span>Interactive Tactical Mission Architect</span>
-                  </h3>
-                  <p className="text-xs text-gray-400 font-sans mt-0.5">
-                    Design custom counter-drone sorties with granular kinematic parameters and fleet composition.
-                  </p>
+                  <h3 className="font-heading text-base font-semibold text-white">Custom Mission Builder</h3>
+                  <p className="text-xs text-[#8C919B] mt-0.5">Configure mission metadata and spawn individual drones.</p>
                 </div>
-
                 <button
-                  type="button"
-                  onClick={handleSaveCustomMission}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#B30000] hover:bg-[#FF1A1A] text-white font-heading font-bold text-xs uppercase transition-all shadow-red-glow cursor-pointer"
+                  onClick={handleSaveCustom}
+                  className="h-9 px-4 rounded-xl ops-lime-btn text-xs flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Shield className="w-3.5 h-3.5" />
-                  <span>Save to My Missions</span>
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Save Mission</span>
                 </button>
               </div>
 
-              {/* Form Section 1: Mission Name & Theatre */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Scenario Name</label>
+                  <label className="text-[11px] text-[#8C919B] block mb-1">Mission Name</label>
                   <input
-                    type="text"
                     value={customMission.name}
                     onChange={(e) => setCustomMission({ ...customMission, name: e.target.value })}
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2.5 text-white font-bold focus:outline-none focus:border-[#FF1A1A]"
+                    className="w-full h-9 px-3 rounded-xl bg-[#0E1014] border border-white/[0.1] text-white outline-none focus:border-[#C6F135]/50"
                   />
                 </div>
                 <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Location / Operational Sector</label>
+                  <label className="text-[11px] text-[#8C919B] block mb-1">Sector / Location</label>
                   <input
-                    type="text"
                     value={customMission.location}
                     onChange={(e) => setCustomMission({ ...customMission, location: e.target.value })}
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2.5 text-white focus:outline-none focus:border-[#FF1A1A]"
+                    className="w-full h-9 px-3 rounded-xl bg-[#0E1014] border border-white/[0.1] text-white outline-none focus:border-[#C6F135]/50"
                   />
                 </div>
               </div>
 
-              {/* Form Section 2: Defended Asset & Base Radii */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs">
-                <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Defended Asset Name</label>
-                  <input
-                    type="text"
-                    value={customMission.defendedSite?.name || 'Sector Base Alpha'}
-                    onChange={(e) =>
-                      setCustomMission({
-                        ...customMission,
-                        defendedSite: { ...customMission.defendedSite, name: e.target.value },
-                      })
-                    }
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2 text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Inner Kill Zone (M)</label>
-                  <input
-                    type="number"
-                    value={customMission.defendedSite?.killZoneRadius || 140}
-                    onChange={(e) =>
-                      setCustomMission({
-                        ...customMission,
-                        defendedSite: { ...customMission.defendedSite, killZoneRadius: parseInt(e.target.value) },
-                      })
-                    }
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2 text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Engagement Zone (M)</label>
-                  <input
-                    type="number"
-                    value={customMission.defendedSite?.engagementRadius || 300}
-                    onChange={(e) =>
-                      setCustomMission({
-                        ...customMission,
-                        defendedSite: { ...customMission.defendedSite, engagementRadius: parseInt(e.target.value) },
-                      })
-                    }
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2 text-white"
-                  />
-                </div>
-              </div>
-
-              {/* Form Section 3: Environment & Sensor Preset */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
-                <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Terrain</label>
-                  <select
-                    value={customMission.environment?.terrain || 'urban'}
-                    onChange={(e) =>
-                      setCustomMission({
-                        ...customMission,
-                        environment: { ...customMission.environment, terrain: e.target.value },
-                      })
-                    }
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2 text-white"
-                  >
-                    <option value="urban">Urban</option>
-                    <option value="rural">Rural</option>
-                    <option value="coastal">Coastal</option>
-                    <option value="outpost">High-Altitude</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Weather</label>
-                  <select
-                    value={customMission.environment?.weather || 'clear'}
-                    onChange={(e) =>
-                      setCustomMission({
-                        ...customMission,
-                        environment: { ...customMission.environment, weather: e.target.value },
-                      })
-                    }
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2 text-white"
-                  >
-                    <option value="clear">Clear</option>
-                    <option value="fog">Fog</option>
-                    <option value="rain">Rain</option>
-                    <option value="sandstorm">Sandstorm / Blizzard</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Time</label>
-                  <select
-                    value={customMission.environment?.timeOfDay || 'day'}
-                    onChange={(e) =>
-                      setCustomMission({
-                        ...customMission,
-                        environment: { ...customMission.environment, timeOfDay: e.target.value },
-                      })
-                    }
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2 text-white"
-                  >
-                    <option value="day">Daylight</option>
-                    <option value="dusk">Dusk</option>
-                    <option value="night">Night</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-gray-400 mb-1 uppercase font-bold">Sensors</label>
-                  <select
-                    value={customMission.sensorState?.mode || 'nominal'}
-                    onChange={(e) =>
-                      setCustomMission({
-                        ...customMission,
-                        sensorState: {
-                          ...customMission.sensorState,
-                          mode: e.target.value,
-                          jammerActive: e.target.value === 'jammed',
-                        },
-                      })
-                    }
-                    className="w-full bg-[#0A0A0A] border border-white/10 rounded-lg p-2 text-white"
-                  >
-                    <option value="nominal">Nominal</option>
-                    <option value="degraded_radar">Degraded Radar</option>
-                    <option value="degraded_eoir">Degraded EO/IR</option>
-                    <option value="jammed">EW Jammed</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Form Section 4: Tactical Fleet Composition Table */}
-              <div className="pt-4 border-t border-white/10">
-                <CustomFleetEditor
-                  contacts={customMission.contacts || []}
-                  onChangeContacts={(updatedContacts) =>
-                    setCustomMission({
-                      ...customMission,
-                      contacts: updatedContacts,
-                      swarmSize: updatedContacts.length,
-                    })
-                  }
-                />
-              </div>
+              <CustomFleetEditor
+                contacts={customMission.contacts}
+                onChangeContacts={(next) => setCustomMission({ ...customMission, contacts: next })}
+              />
             </div>
           )}
 
-          {/* TAB 4: SAVED CUSTOM MISSIONS LIBRARY */}
           {activeTab === 'saved' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-heading text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-[#FF1A1A]" />
-                  <span>My Custom Missions Library</span>
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsJsonModalOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A0A0A] border border-white/10 hover:border-[#FF1A1A] text-xs font-mono text-gray-300 hover:text-white"
-                >
-                  <FileCode className="w-3.5 h-3.5 text-[#FF1A1A]" />
-                  <span>Import / Export JSON</span>
-                </button>
-              </div>
-
-              {savedScenarios.length > 0 ? (
-                <div className="space-y-3">
-                  {savedScenarios.map((sc) => {
-                    const isSelected = previewScenario.id === sc.id;
-                    return (
-                      <div
-                        key={sc.id}
-                        className={`p-4 rounded-xl border transition-all ${
-                          isSelected
-                            ? 'bg-[#B30000]/15 border-[#FF1A1A]'
-                            : 'bg-[#121212] border-white/10 hover:border-white/20'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="font-heading text-sm font-bold text-white uppercase">{sc.name}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0A0A0A] text-gray-400">
-                              {(sc.contacts || []).length} Contacts
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCustomMission(sc);
-                                setActiveTab('architect');
-                              }}
-                              className="px-2 py-1 rounded bg-[#0A0A0A] border border-white/10 text-xs font-mono text-gray-300 hover:text-white"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteSavedScenario(sc.id)}
-                              className="p-1 rounded bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-gray-300 font-sans mb-3">{sc.description}</p>
-
-                        <div className="flex items-center justify-between text-xs font-mono border-t border-white/10 pt-2">
-                          <span className="text-gray-400">SEED: <span className="text-[#FF1A1A] font-bold">{sc.seed}</span></span>
-                          <button
-                            type="button"
-                            onClick={() => setPreviewScenario(sc)}
-                            className="text-[#FF1A1A] font-bold hover:underline"
-                          >
-                            Load Into Radar Preview &rarr;
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+            <div className="ops-card rounded-[22px] p-6 space-y-4">
+              <h3 className="font-heading text-base font-semibold text-white">
+                Saved Custom Missions ({savedScenarios.length})
+              </h3>
+              {savedScenarios.length === 0 ? (
+                <div className="p-10 text-center border border-dashed border-white/[0.1] rounded-2xl text-xs text-[#8C919B] space-y-3">
+                  <p>No custom missions saved yet.</p>
+                  <button
+                    onClick={() => setActiveTab('architect')}
+                    className="h-9 px-4 rounded-xl ops-lime-btn text-xs cursor-pointer"
+                  >
+                    Create First Mission
+                  </button>
                 </div>
               ) : (
-                <div className="p-10 text-center border border-dashed border-white/10 rounded-2xl bg-[#121212] text-gray-400 font-mono text-xs space-y-3">
-                  <Layers className="w-8 h-8 text-gray-600 mx-auto" />
-                  <p>No custom missions saved in this browser yet.</p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('architect')}
-                    className="px-4 py-2 rounded-xl bg-[#B30000] text-white font-bold text-xs uppercase"
-                  >
-                    Launch Custom Architect Now
-                  </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {savedScenarios.map((sc) => (
+                    <div
+                      key={sc.id}
+                      onClick={() => setPreviewScenario(sc)}
+                      className={`p-4 rounded-2xl border cursor-pointer transition-all space-y-2 ${
+                        previewScenario?.id === sc.id
+                          ? 'border-[#C6F135] bg-[#C6F135]/[0.06]'
+                          : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-heading text-sm font-semibold text-white">{sc.name}</div>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteSaved(sc.id);
+                          }}
+                          className="p-1 text-[#8C919B] hover:text-[#FF6B70] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="text-[11px] text-[#8C919B]">{sc.location}</div>
+                      <div className="text-[10px] font-mono text-[#C6F135]">
+                        {(sc.contacts || []).length} drones · SEED {sc.seed}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           )}
         </div>
 
-        {/* Right Column: Live Radar Scope & Mission Launch Card (Span 5) */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Interactive 2D PPI Radar Scope Display */}
-          <TacticalRadarMap
-            scenario={previewScenario}
-            selectedContactId={selectedRadarContactId}
-            onSelectContact={(id) => setSelectedRadarContactId(id)}
-          />
-
-          {/* Mission Briefing Card */}
-          <div className="bg-[#121212] border border-white/10 rounded-2xl p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <span className="font-heading text-xs font-bold text-[#FF1A1A] uppercase tracking-wider flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5" />
-                <span>Tactical Sortie Briefing</span>
+        {/* RIGHT 5 COLS: CLEAN MISSION DOSSIER SUMMARY CARD */}
+        <div className="lg:col-span-5 ops-card rounded-[22px] overflow-hidden sticky top-[72px]">
+          {/* Hero Real Photo Banner */}
+          <div className="relative h-44 bg-[#0B0C0E]">
+            <img
+              src={getTheatreImage(previewScenario)}
+              alt={previewScenario?.name}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#14161A] via-[#14161A]/45 to-transparent" />
+            <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#0B0C0E]/80 backdrop-blur-md border border-white/10 text-[10px] font-mono text-white">
+                {previewScenario?.environment?.terrain?.toUpperCase() || 'URBAN'} · {previewScenario?.environment?.weather?.toUpperCase() || 'CLEAR'}
               </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setIsOpordOpen(true)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0A0A0A] border border-white/10 hover:border-[#FF1A1A] text-[10px] font-mono text-gray-300 hover:text-white transition-colors"
-                >
-                  <FileText className="w-3 h-3 text-[#FF1A1A]" />
-                  <span>OPORD</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsJsonModalOpen(true)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0A0A0A] border border-white/10 hover:border-[#FF1A1A] text-[10px] font-mono text-gray-300 hover:text-white transition-colors"
-                >
-                  <FileCode className="w-3 h-3 text-[#FF1A1A]" />
-                  <span>JSON</span>
-                </button>
+              <button
+                onClick={handleCopySeed}
+                className="px-2.5 py-0.5 rounded-full bg-[#0B0C0E]/80 backdrop-blur-md border border-white/10 text-[10px] font-mono text-[#C6F135] flex items-center gap-1 cursor-pointer"
+              >
+                {copiedSeed ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                <span>{previewScenario?.seed || 'LIVE'}</span>
+              </button>
+            </div>
+            <div className="absolute bottom-3 left-5 right-5">
+              <h2 className="font-heading text-lg font-semibold text-white leading-snug">
+                {previewScenario?.name}
+              </h2>
+              <div className="text-[11px] text-[#B6BCC6] flex items-center gap-1 mt-0.5">
+                <MapPin className="w-3 h-3 text-[#C6F135]" />
+                <span>{previewScenario?.location || 'Tactical Sector'}</span>
               </div>
             </div>
+          </div>
 
-            {/* Scenario Title & Details */}
-            <div className="space-y-1">
-              <h3 className="text-xl font-heading font-black text-white uppercase tracking-wide">
-                {previewScenario.name}
-              </h3>
-              <div className="text-xs text-gray-400 font-mono flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-[#FF1A1A]" />
-                <span>{previewScenario.location || 'Tactical Defense Zone'}</span>
-              </div>
-            </div>
-
-            <p className="text-xs text-gray-300 font-sans leading-relaxed">
-              {previewScenario.description}
+          {/* Body */}
+          <div className="p-5 space-y-4">
+            <p className="text-xs text-[#A3A8B3] leading-relaxed">
+              {previewScenario?.tacticalObjective || previewScenario?.description}
             </p>
 
-            {/* Derived Threat Intelligence Matrix */}
-            <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/10">
-                <span className="text-[10px] text-gray-400 block uppercase">THREAT DENSITY</span>
-                <span className="text-[#FF1A1A] font-bold text-sm">
-                  {threatAnalytics.hostileCount} Hostiles
-                  {threatAnalytics.benignCount > 0 && <span className="text-cyan-400 text-xs font-normal ml-1">+{threatAnalytics.benignCount} Civ</span>}
-                </span>
+            {/* 4 Key Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+              <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                <div className="text-base font-heading font-semibold text-[#FF6B70] tabular-nums">{analytics.hostileCount}</div>
+                <div className="text-[9px] font-mono text-[#8C919B] uppercase">Hostile</div>
               </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/10">
-                <span className="text-[10px] text-gray-400 block uppercase">CRITICAL REACTION WINDOW</span>
-                <span className="text-amber-400 font-bold text-sm flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{threatAnalytics.minTtp}s to Boundary</span>
-                </span>
+              <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                <div className="text-base font-heading font-semibold text-[#56B4E9] tabular-nums">{analytics.safeCount}</div>
+                <div className="text-[9px] font-mono text-[#8C919B] uppercase">Safe</div>
               </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/10">
-                <span className="text-[10px] text-gray-400 block uppercase">INGRESS GEOMETRY</span>
-                <span className="text-white font-semibold text-[11px] truncate block">
-                  {threatAnalytics.geometry}
-                </span>
+              <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                <div className="text-base font-heading font-semibold text-[#F5B841] tabular-nums">{analytics.minTtp}s</div>
+                <div className="text-[9px] font-mono text-[#8C919B] uppercase">Min TTP</div>
               </div>
-
-              <div className="p-2.5 rounded-lg bg-[#0A0A0A] border border-white/10">
-                <span className="text-[10px] text-gray-400 block uppercase">ROE COMPLEXITY</span>
-                <span
-                  className="font-bold text-xs uppercase"
-                  style={{
-                    color:
-                      threatAnalytics.roeComplexity === 'High'
-                        ? '#EF4444'
-                        : threatAnalytics.roeComplexity === 'Medium'
-                        ? '#F59E0B'
-                        : '#22C55E',
-                  }}
-                >
-                  {threatAnalytics.roeComplexity} Risk
-                </span>
+              <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                <div className="text-base font-heading font-semibold text-white tabular-nums">{previewScenario?.durationSeconds || 90}s</div>
+                <div className="text-[9px] font-mono text-[#8C919B] uppercase">Duration</div>
               </div>
             </div>
 
-            {/* Seed & Copy */}
-            <div className="p-3 rounded-lg bg-[#B30000]/10 border border-[#FF1A1A]/30 text-xs font-mono flex items-center justify-between">
-              <div>
-                <span className="text-[10px] text-gray-400 block uppercase">EXACT REPRODUCIBILITY SEED</span>
-                <span className="text-[#FF1A1A] font-bold">{previewScenario.seed}</span>
+            {/* Sensor Readiness Bars */}
+            <div className="space-y-2.5 pt-1">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[#8C919B] flex items-center gap-1.5"><Wifi className="w-3 h-3 text-[#C6F135]" /> Radar Health</span>
+                  <span className="font-mono text-white tabular-nums">{analytics.rHealth}%</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                  <div className={`h-full rounded-full ${analytics.rHealth > 70 ? 'bg-[#C6F135]' : 'bg-[#F5A623]'}`} style={{ width: `${analytics.rHealth}%` }} />
+                </div>
               </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[#8C919B] flex items-center gap-1.5"><Eye className="w-3 h-3 text-[#2ED47A]" /> EO/IR Optics</span>
+                  <span className="font-mono text-white tabular-nums">{analytics.eHealth}%</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                  <div className={`h-full rounded-full ${analytics.eHealth > 70 ? 'bg-[#2ED47A]' : 'bg-[#F5A623]'}`} style={{ width: `${analytics.eHealth}%` }} />
+                </div>
+              </div>
+            </div>
+
+            {analytics.isJamming && (
+              <div className="px-3 py-2 rounded-xl bg-[#F5A623]/[0.1] border border-[#F5A623]/30 text-[11px] text-[#F5C669] flex items-center gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 text-[#F5A623] shrink-0" />
+                <span>EW Jamming active — verify tracks optically.</span>
+              </div>
+            )}
+
+            {/* Utility Action Buttons */}
+            <div className="grid grid-cols-3 gap-2 pt-1">
               <button
-                type="button"
-                onClick={handleCopySeed}
-                className="p-1.5 rounded bg-[#121212] border border-white/10 hover:border-[#FF1A1A] text-[#FF1A1A]"
-                title="Copy Seed String"
+                onClick={() => setIsOpordOpen(true)}
+                className="h-9 rounded-xl bg-white/[0.045] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] font-medium text-[#D8DCE3] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copiedSeed ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <FileText className="w-3.5 h-3.5" />
+                <span>OPORD</span>
+              </button>
+              <button
+                onClick={() => setIsJsonModalOpen(true)}
+                className="h-9 rounded-xl bg-white/[0.045] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] font-medium text-[#D8DCE3] flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <FileCode className="w-3.5 h-3.5" />
+                <span>JSON</span>
+              </button>
+              <button
+                onClick={() => handleCloneToArchitect(previewScenario)}
+                className="h-9 rounded-xl bg-white/[0.045] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] font-medium text-[#D8DCE3] flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Clone</span>
               </button>
             </div>
 
-            {/* Launch Simulator Button */}
+            {/* Primary Launch CTA */}
             <button
-              type="button"
               onClick={handleLaunch}
-              className="w-full py-4 rounded-xl bg-[#B30000] hover:bg-[#FF1A1A] text-white font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-red-glow cursor-pointer"
+              className="w-full h-11 rounded-xl ops-lime-btn text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Play className="w-4 h-4 fill-white" />
-              <span>ENGAGE SIMULATOR</span>
+              <Play className="w-4 h-4 fill-current" />
+              <span>Launch in Real-World 3D Simulator</span>
             </button>
+
+            <div className="flex items-center justify-between text-[10px] font-mono text-[#6D727D] pt-1">
+              <span className="flex items-center gap-1"><ShieldCheck className="w-3 h-3 text-[#C6F135]" /> ROE Enforced</span>
+              <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {analytics.total} Tracks Ready</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Military OPORD Modal */}
+      {/* Modals */}
       {isOpordOpen && (
-        <OpordBriefingModal
-          scenario={previewScenario}
-          onClose={() => setIsOpordOpen(false)}
-        />
+        <OpordBriefingModal scenario={previewScenario} onClose={() => setIsOpordOpen(false)} />
       )}
-
-      {/* JSON Import/Export Modal */}
       {isJsonModalOpen && (
         <ScenarioJsonModal
           scenario={previewScenario}
-          onImportScenario={handleImportScenario}
+          onImportScenario={(imp) => {
+            setCustomMission(imp);
+            setActiveTab('architect');
+            showToast('Imported scenario loaded');
+          }}
           onClose={() => setIsJsonModalOpen(false)}
         />
       )}
     </div>
   );
 }
+
+export default ScenarioBuilderPage;

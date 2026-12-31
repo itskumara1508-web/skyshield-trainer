@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Complete Military Drone Arsenal Catalog
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Exhaustive technical specifications, remote control range, propulsion mechanisms,
  * flight dynamics, and 3D visual parameters for all asymmetric drone platforms.

@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Interactive 3D Boids Swarm Demo Canvas
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Demonstrates real-time decentralized flocking physics with military
  * tactical roles (Scouts, Decoys, Attackers) and trail effects.

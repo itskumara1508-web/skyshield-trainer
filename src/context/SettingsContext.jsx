@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - Global Settings Context
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  */
 
 import React, { createContext, useContext, useState } from 'react';

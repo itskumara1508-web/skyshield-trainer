@@ -1,6 +1,6 @@
 /**
  * SkyShield Trainer - 3D AAR Mission Replay Viewer Canvas
- * SIH26247 DSSC / MoD Counter-Drone Simulation
+ * DSSC / MoD Counter-Drone Simulation
  * 
  * Renders reconstructed 3D drone flight paths, historical trajectories,
  * and interception coordinates driven by the timeline scrubber.
